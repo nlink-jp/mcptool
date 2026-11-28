@@ -6,6 +6,16 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-28
+
+### Fixed
+
+- A pointer-only cycle behind a slice, an array or a map (`[]P` with
+  `type P *P`) passed registration, and a call holding such an argument
+  would make the nested-name walk loop forever. Registration refuses it
+  now: a recursive type is accepted only when the cycle itself passes
+  through a slice, an array or a map.
+
 ## [0.1.0] - 2026-11-28
 
 ### Added
