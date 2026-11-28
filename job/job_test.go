@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -252,4 +253,36 @@ func TestWaitTimesOut(t *testing.T) {
 	if m.Wait(50 * time.Millisecond) {
 		t.Error("Wait returned true with a job running")
 	}
+}
+
+// Pre-release pass: Wait(0) on an idle manager raced its timer and said false
+// 999 times in 1000; serve.Run calls Wait(0) when an earlier background used
+// up the drain time.
+func TestWaitZeroOnAnIdleManager(t *testing.T) {
+	m := New[int](Options{Logger: quiet()})
+	m.Stop()
+	for i := 0; i < 1000; i++ {
+		if !m.Wait(0) {
+			t.Fatalf("Wait(0) said false on an idle manager (try %d)", i)
+		}
+	}
+}
+
+// Wait leaves nothing behind when it times out.
+func TestWaitLeavesNoGoroutine(t *testing.T) {
+	m := New[int](Options{Logger: quiet()})
+	release := make(chan struct{})
+	_, _ = m.Submit("x", 0, func(ctx context.Context, _ func(int)) (any, error) { <-release; return nil, nil })
+	before := runtime.NumGoroutine()
+	for i := 0; i < 50; i++ {
+		m.Wait(time.Millisecond)
+	}
+	if after := runtime.NumGoroutine(); after > before+2 {
+		t.Errorf("goroutines %d -> %d after 50 timed-out waits", before, after)
+	}
+	close(release)
+	if !m.Wait(5 * time.Second) {
+		t.Error("Wait after the job ended")
+	}
+	m.Stop()
 }

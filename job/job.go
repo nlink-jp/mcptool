@@ -78,8 +78,8 @@ type Manager[P any] struct {
 	cancel context.CancelFunc
 
 	mu       sync.Mutex
-	work     *sync.Cond // a job was queued, or the manager stopped
-	idle     *sync.Cond // a job finished
+	work     *sync.Cond    // a job was queued, or the manager stopped
+	idle     chan struct{} // closed while no job is queued or running
 	jobs     map[string]*record[P]
 	queue    []*record[P]
 	finished []string // ids, in the order they finished
@@ -110,7 +110,8 @@ func New[P any](o Options) *Manager[P] {
 	ctx, cancel := context.WithCancel(context.Background())
 	m := &Manager[P]{opts: o, log: log, ctx: ctx, cancel: cancel, jobs: map[string]*record[P]{}}
 	m.work = sync.NewCond(&m.mu)
-	m.idle = sync.NewCond(&m.mu)
+	m.idle = make(chan struct{})
+	close(m.idle) // nothing is queued or running yet
 	if !o.Unbounded {
 		for i := 0; i < o.Runners; i++ {
 			go m.runner()
@@ -136,6 +137,9 @@ func (m *Manager[P]) Submit(label string, initial P, w Work[P]) (string, error) 
 	}
 	rec := &record[P]{snap: Snapshot[P]{ID: id, Label: label, State: Queued, Progress: initial, QueuedAt: time.Now()}, work: w}
 	m.jobs[id] = rec
+	if m.live == 0 {
+		m.idle = make(chan struct{})
+	}
 	m.live++
 	if m.opts.Unbounded {
 		go m.start(rec)
@@ -178,19 +182,20 @@ func (m *Manager[P]) Stop() {
 // Wait waits until no job is queued or running, and reports whether that
 // happened within timeout.
 func (m *Manager[P]) Wait(timeout time.Duration) bool {
-	done := make(chan struct{})
-	go func() {
-		m.mu.Lock()
-		for m.live > 0 {
-			m.idle.Wait()
-		}
-		m.mu.Unlock()
-		close(done)
-	}()
+	m.mu.Lock()
+	idle := m.idle
+	m.mu.Unlock()
 	select {
-	case <-done:
+	case <-idle: // idle already: true even for a zero timeout
 		return true
-	case <-time.After(timeout):
+	default:
+	}
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case <-idle:
+		return true
+	case <-timer.C:
 		return false
 	}
 }
@@ -274,7 +279,9 @@ func (m *Manager[P]) finishLocked(rec *record[P]) {
 		delete(m.jobs, m.finished[0])
 		m.finished = m.finished[1:]
 	}
-	m.idle.Broadcast()
+	if m.live == 0 {
+		close(m.idle)
+	}
 }
 
 func newID() (string, error) {
