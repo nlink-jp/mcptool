@@ -130,3 +130,36 @@ func TestCommand(t *testing.T) {
 		t.Errorf("unknown -call: %d %s", code, errb.String())
 	}
 }
+
+// Pre-release pass: with "type": ["string","integer"], 0 is valid and a tool
+// whose Go side is wider (any) would really run. The wrong value matches none
+// of the declared types; when none is left, no call is sent.
+func TestWrongValuesMatchNoDeclaredType(t *testing.T) {
+	s := readSchema(json.RawMessage(`{"type":"object","properties":{
+		"si":{"type":["string","integer"]},
+		"all":{"type":["string","number","boolean","array","object","null"]}}}`))
+	var si *probeCall
+	ps := probes(s)
+	for i := range ps {
+		if ps[i].name == "wrong type for all" {
+			t.Errorf("a call was made for an argument every type is declared for: %v", ps[i].args)
+		}
+		if ps[i].name == "wrong type for si" {
+			si = &ps[i]
+		}
+	}
+	if si == nil {
+		t.Fatal("no wrong-type call for si")
+	}
+	switch si.args["si"].(type) {
+	case string, int, float64:
+		t.Errorf("si got %v, a declared type", si.args["si"])
+	}
+}
+
+// Large integers in a schema keep their digits.
+func TestCanonicalKeepsLargeIntegers(t *testing.T) {
+	if got := string(canonical(json.RawMessage(`{"maximum": 12345678901234567890}`))); got != `{"maximum":12345678901234567890}` {
+		t.Errorf("got %s", got)
+	}
+}

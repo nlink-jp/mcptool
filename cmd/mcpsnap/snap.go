@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -42,8 +43,10 @@ func canonical(raw json.RawMessage) json.RawMessage {
 	if len(raw) == 0 {
 		return nil
 	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber() // large integers keep their digits
 	var v any
-	if json.Unmarshal(raw, &v) != nil {
+	if dec.Decode(&v) != nil {
 		return raw
 	}
 	b, err := jsonw.Marshal(v)
@@ -115,12 +118,26 @@ func placeholder(typ string) (any, bool) {
 	return nil, false
 }
 
-// wrongValue is a value of the wrong type for typ.
-func wrongValue(typ string) any {
-	if typ == "string" {
-		return 0
+// wrongValue is a value of none of the declared types, or false when every
+// JSON type is declared: then no value can be wrong.
+func wrongValue(types []string) (any, bool) {
+	declared := map[string]bool{}
+	for _, t := range types {
+		declared[t] = true
 	}
-	return "mcpsnap"
+	if declared["number"] {
+		declared["integer"] = true // 0 is a number too
+	}
+	candidates := []struct {
+		typ string
+		v   any
+	}{{"integer", 0}, {"string", "mcpsnap"}, {"boolean", false}, {"array", []any{}}, {"object", map[string]any{}}, {"null", nil}}
+	for _, c := range candidates {
+		if !declared[c.typ] {
+			return c.v, true
+		}
+	}
+	return nil, false
 }
 
 type probeCall struct {
@@ -137,12 +154,15 @@ func probes(s inputSchema) []probeCall {
 	}
 	sort.Strings(names)
 	for _, n := range names {
-		typ := s.props[n].firstType()
-		if typ == "" {
-			continue // no type: no placeholder can be chosen
+		if s.props[n].firstType() == "" {
+			continue // no type: any value may be valid
 		}
-		args := map[string]any{n: wrongValue(typ)}
-		ok := true
+		wrong, ok := wrongValue(s.props[n].types)
+		if !ok {
+			continue // every type is declared: no value is wrong
+		}
+		args := map[string]any{n: wrong}
+		ok = true
 		for r := range s.required {
 			if r == n {
 				continue
