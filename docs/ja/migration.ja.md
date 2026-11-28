@@ -29,6 +29,8 @@
 **残すもの**:
 - ツールそのもの、手で書いたスキーマ、エラーのコードの一覧。
 - 応答の上限（`max_bytes`、128 KiB の上限、`capStrings` など）。
+  - *（2026-11-28 足す。shodan-lookup の移行で見つけた穴）* 上限は、mcptool が書く形で測る。1 行で、HTML の文字を逃がさない（`json.Encoder` に `SetEscapeHTML(false)`、末尾の改行なし）。字下げや `json.Marshal` で測ると、送る形と違う数で間引き・拒否をする。上限を越えない結果は、測ったバイト列を `mcptool.Text` で返す（測ったものを送る）。逃がした後のバイト数を数える関数は、実際の符号化と突き合わせる試験を置く（Go 1.27 では、不正なバイトは U+FFFD の 3 バイト、`\b`・`\f` は 2 バイト）。
+  - *（同）* 打ち切りが 2 度走る（ハンドラの中と上限の手前）なら、2 度目は何もしないこと。打ち切った文字列は目印込みで上限の長さにする。
 - ハンドラの中の空文字・範囲・形式の検査（mcptool の必須は「無い」か「null」だけ。設計 §2.3）。
 - ドメインの試験。消す内部の関数を呼んでいた試験（12 ファイル）は、確かめている所見を `tooltest` の上に書き直して残す。
 
@@ -125,6 +127,8 @@ err = serve.Run(ctx, s, serve.Options{Background: ..., AfterDrain: ...})
    - **手書きの行の試験**（19 本。`tools/call` の行を書いて、`initialize` に答える助けを通すもの）は、確かめていることで分ける。プロトコルの振る舞い（オブジェクトでない引数、未知のツール、行の上限など）を確かめるものは消す（nlink-jp/mcp が試験している）。ツールの振る舞いを確かめるものは、`tooltest.Call` に移す（生の引数の文字列を渡せる）。
    - 各リポに `tooltest.ProbeMatrix` を 1 本と、`tooltest.SchemaContract`（パスを返すツールを名指し）を 1 本置く。
    - ハンドラの中のドメインの試験は残す。
+   - *（2026-11-28 足す。shodan-lookup の移行で見つけた穴）* **コードは丸ごと比べる。** `invalid_arguments` は `invalid_argument` を含むので、`strings.Contains` でコードを確かめる試験は、どちらのコードでも通ってしまう。`tooltest.ToolError` で読んで `Code` と `Details["argument"]` を比べる。CLI の側でコードを部分一致で確かめている試験も、同じく直す。
+   - *（同）* ハンドラの中とエンジンの中の引数の検査は、1 つずつ、`details.argument` の名前まで試験で押さえる。名前を取り違えても落ちる試験にする。
 2. **移行の前後の突き合わせ（`mcpsnap`）**:
    - 移行の前（入っているいまの版）と移行の後（`dist/` のバイナリ）を、それぞれ記録して比べる。
    - 版を名指しして走らせる: `go run github.com/nlink-jp/mcptool/cmd/mcpsnap@v0.1.3 …`。サーバのモジュールの中で版を付けずに走らせると、go.mod の版の mcpsnap が走る。
@@ -146,6 +150,7 @@ err = serve.Run(ctx, s, serve.Options{Background: ..., AfterDrain: ...})
 - README の日英・CHANGELOG・AGENTS・CLAUDE.md を更新する。
 - 依存の決まりの文を「標準ライブラリと、同じ規則で書かれた nlink-jp のモジュール（mcp・mcptool・pathguard）」に改める。
 - 版は minor を上げる。
+- *（2026-11-28 足す。asn・shodan の移行で見つけた穴）* ADR-0001 の決定のうち ADR-0002 で置き換えたもの（殻を残す、`decodeArgs` など）と、RFP の引数のコードの行には、ADR-0002 で置き換えた旨の注記を足す。ADR の例文で `\u0026` のような逃がしを書くときは、書いた後のファイルで確かめる（ファイルを書く道具が逃がしを解くことがある）。
 - mcptool の下限（ADR-031 §3）は、最初のサーバ（参照実装の asn-lookup）のリリースで置く。組織 ADR の表を書き換えるのは組織リポの作業である（§9）。
 
 ## 7. 進め方

@@ -29,6 +29,8 @@ The Japanese version (`docs/ja/migration.ja.md`) is the source; this is its tran
 **What stays**:
 - the tools, their hand-written schemas, their lists of error codes;
 - response budgets (`max_bytes`, the 128 KiB caps, `capStrings` and the like);
+  - *(added 2026-11-28; a hole found by shodan-lookup's migration)* a budget measures the result as mcptool writes it: on one line, HTML characters not escaped (`json.Encoder` with `SetEscapeHTML(false)`, no trailing newline). Measured indented or with `json.Marshal`, it thins and refuses against a number other than what is sent. A result under the ceiling is returned as the bytes measured, through `mcptool.Text` (what is measured is sent). A function counting escaped bytes gets a test against the real encoding (on Go 1.27 an invalid byte is the three bytes of U+FFFD, `\b` and `\f` two);
+  - *(same)* where the backstop runs twice (inside a handler and before the ceiling), the second pass does nothing: a shortened string is the limit's length, its mark included;
 - empty-string, range and format checks inside handlers (mcptool's "required" means absent or null only; design §2.3);
 - domain tests. The tests that called the removed internal functions (12 files) keep the findings they check, rewritten on `tooltest`.
 
@@ -124,7 +126,9 @@ A defect found during the migration is fixed the same way and recorded (the owne
    - tool tests use `tooltest.Open`, `Call` and `ToolError`; a test that needs the client's options (`CancelNotice` for a cancellation test, say; 25 servers) opens with `tooltest.OpenWith`;
    - **hand-written line tests** (19 servers: `tools/call` lines written by hand through a helper that answers `initialize`) are sorted by what they check: protocol behaviour (non-object arguments, an unknown tool, the line limit and the like) is removed — nlink-jp/mcp tests it; tool behaviour moves to `tooltest.Call`, which takes the raw arguments as a string;
    - each repository has one `tooltest.ProbeMatrix` and one `tooltest.SchemaContract` (naming its path tools);
-   - domain tests inside handlers stay.
+   - domain tests inside handlers stay;
+   - *(added 2026-11-28; a hole found by shodan-lookup's migration)* **compare codes whole.** `invalid_arguments` contains `invalid_argument`, so a test checking a code with `strings.Contains` passes on either. Read the error with `tooltest.ToolError` and compare `Code` and `Details["argument"]`. A CLI test that checks a code by substring is fixed the same way;
+   - *(same)* every argument check inside a handler or the engine is pinned one by one, down to the name in `details.argument`, so that a swapped name fails a test.
 2. **The before/after comparison (`mcpsnap`)**:
    - record the version before (the one installed today) and after (the `dist/` binary), and compare;
    - run it by version: `go run github.com/nlink-jp/mcptool/cmd/mcpsnap@v0.1.3 …` — without a version, inside a server's module, the mcpsnap of its go.mod's version runs;
@@ -146,6 +150,7 @@ A defect found during the migration is fixed the same way and recorded (the owne
 - README in both languages, CHANGELOG, AGENTS and CLAUDE.md are updated.
 - The dependency rule's sentence becomes "the standard library, and nlink-jp modules written under the same rule (mcp, mcptool, pathguard)".
 - The version is a minor bump.
+- *(added 2026-11-28; holes found by the asn and shodan migrations)* ADR-0001's decisions that ADR-0002 replaces (keeping the shell, `decodeArgs` and the like) and the RFP's lines naming the argument code get a note that ADR-0002 replaced them. When an ADR's example writes an escape such as `\u0026`, check it in the file as written (a file-writing tool may unescape it).
 - mcptool's floor (ADR-031 §3) is set with the first server's release (the reference, asn-lookup); writing it into the organization ADR's table is the organization repository's work (§9).
 
 ## 7. How it proceeds
