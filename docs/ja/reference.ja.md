@@ -218,6 +218,10 @@ unix では、fd 1 を複製し（close-on-exec）、複製を MCP の通信の�
 
 新しいサーバーを io.Pipe の上で動かし、nlink-jp/mcp の両対応のクライアントで開きます。後始末で入力を閉じ、サーバーを待ちます。
 
+### `OpenWith(t testing.TB, newServer NewServer, opts client.Options) *client.Client`
+
+クライアントの選択肢つきの `Open`。取り消しの試験では `CancelNotice` を渡し、ctx が終わった呼び出しに `notifications/cancelled` を送らせます。
+
 ### `Call(t testing.TB, c *client.Client, name, args string) *client.ToolResult`
 
 生の JSON の引数でツールを呼びます。

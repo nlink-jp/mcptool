@@ -28,6 +28,13 @@ const timeout = 10 * time.Second
 // on it. Cleanup ends the input and waits for the server to return.
 func Open(t testing.TB, newServer NewServer) *client.Client {
 	t.Helper()
+	return OpenWith(t, newServer, client.Options{})
+}
+
+// OpenWith is Open with the client's options: CancelNotice, for a test of
+// cancellation, makes a call whose ctx ends send notifications/cancelled.
+func OpenWith(t testing.TB, newServer NewServer, opts client.Options) *client.Client {
+	t.Helper()
 	s := newServer(t)
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
@@ -46,7 +53,7 @@ func Open(t testing.TB, newServer NewServer) *client.Client {
 	}
 	octx, ocancel := context.WithTimeout(context.Background(), timeout)
 	defer ocancel()
-	c, err := client.Open(octx, conn, client.Options{})
+	c, err := client.Open(octx, conn, opts)
 	if err != nil {
 		kill()
 		t.Fatalf("tooltest: open: %v", err)

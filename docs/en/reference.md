@@ -269,6 +269,11 @@ What `Submit` returns at the bound and after `Stop`.
 Serves a new server over io.Pipe and opens nlink-jp/mcp's dual-era client on
 it; cleanup ends the input and waits for the server.
 
+### `OpenWith(t testing.TB, newServer NewServer, opts client.Options) *client.Client`
+
+`Open` with the client's options: `CancelNotice`, for a test of
+cancellation, makes a call whose ctx ends send `notifications/cancelled`.
+
 ### `Call(t testing.TB, c *client.Client, name, args string) *client.ToolResult`
 
 Calls a tool with raw JSON arguments.

@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"testing"
+	"time"
+
+	"github.com/nlink-jp/mcp/client"
 
 	"github.com/nlink-jp/mcptool"
 	"github.com/nlink-jp/mcptool/tooltest"
@@ -73,4 +76,36 @@ type recorder struct {
 func (r *recorder) Helper() {}
 func (r *recorder) Errorf(format string, a ...any) {
 	r.msgs = append(r.msgs, fmt.Sprintf(format, a...))
+}
+
+// OpenWith passes the client's options: with CancelNotice, a call whose ctx
+// ends sends notifications/cancelled, and the handler's ctx is cancelled.
+func TestOpenWithPassesTheClientOptions(t *testing.T) {
+	cancelled := make(chan struct{})
+	build := func(t testing.TB) *mcptool.Server {
+		s, err := mcptool.New(mcptool.Info{Name: "slow", Version: "0"}, mcptool.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := mcptool.AddNoArgs(s, mcptool.Tool{Name: "wait", InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false}`)},
+			func(ctx context.Context) (any, error) {
+				<-ctx.Done()
+				close(cancelled)
+				return nil, ctx.Err()
+			}); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	c := tooltest.OpenWith(t, build, client.Options{CancelNotice: true})
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	if _, err := c.CallTool(ctx, "wait", json.RawMessage(`{}`), nil); err == nil {
+		t.Fatal("the call returned a result")
+	}
+	select {
+	case <-cancelled:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the handler's ctx was not cancelled: the option did not reach the client")
+	}
 }
