@@ -164,7 +164,12 @@ func (r Resolver) Validate(dir string) (string, error)
 func (r Resolver) CheckBeneath(dir string) error
 func (r Resolver) LocalPath(raw, resolved string) (reason, why string)    // as pathguard; empty means allowed
 func (r Resolver) OutboundPath(raw, resolved string) (reason, why string)
+func Where(p string) string                        // the end of pathguard.Where: where p is, links followed; p when unknown
+func Sensitive(paths ...string) string              // pgwd.Sensitive: why it may not be read or written, or ""
+func SensitiveOutbound(paths ...string) string      // pgwd.SensitiveOutbound: why it may not be sent off the machine
 ```
+
+*(Added 2026-11-28, migration policy §8.)* `Where`, `Sensitive` and `SensitiveOutbound` are the pass-throughs data-toolbox, pcap, gem-scribe and voice-scribe each copied in five lines; the judgement itself stays pathguard's.
 
 - pathguard's `*workdir.Error` becomes an `*mcptool.Error` with the same `Code`, `Message` and `Details`.
 - Any other error is returned as it is.
@@ -314,6 +319,7 @@ go run github.com/nlink-jp/mcptool/cmd/mcpsnap diff before.json after.json   # e
 ```
 
 - **`record`**:
+  0. *(Changed 2026-11-28, migration policy §5, §8.)* `-probes` chooses the calls; the default is `unknown,type` (an unknown name and a wrong type). No arguments (`empty`) is sent only when named: families A/B check required arguments inside the handler today, with no guarantee that a call without them starts no work.
   1. Opens the command with the dual-era client (nlink-jp/mcp's).
   2. Records:
      - `instructions` and the whole `tools/list`, sorted by name, each schema with sorted keys on one line;

@@ -164,7 +164,12 @@ func (r Resolver) Validate(dir string) (string, error)
 func (r Resolver) CheckBeneath(dir string) error
 func (r Resolver) LocalPath(raw, resolved string) (reason, why string)    // pathguard と同じ。空なら可
 func (r Resolver) OutboundPath(raw, resolved string) (reason, why string)
+func Where(p string) string                        // pathguard.Where の終わり。リンクをたどった先。無ければ p
+func Sensitive(paths ...string) string              // pgwd.Sensitive。読み書きを断る理由、空なら可
+func SensitiveOutbound(paths ...string) string      // pgwd.SensitiveOutbound。外へ送るのを断る理由
 ```
+
+*（2026-11-28 足す。移行の方針 §8）* `Where`・`Sensitive`・`SensitiveOutbound` は、data-toolbox・pcap・gem-scribe・voice-scribe が 5 行ずつ写していた取り次ぎである。判定そのものは pathguard のものをそのまま使う。
 
 - pathguard の `*workdir.Error` は、同じ `Code`・`Message`・`Details` の `*mcptool.Error` に移す。
 - ほかの error は、そのまま返す。
@@ -315,6 +320,7 @@ go run github.com/nlink-jp/mcptool/cmd/mcpsnap diff before.json after.json   # �
 ```
 
 - **`record`**:
+  0. *（2026-11-28 改め。移行の方針 §5・§8）* 送る探りは `-probes` で選ぶ。既定は `unknown,type`（未知の名前と型の誤り）。引数無し（`empty`）は、明示したときだけ送る。いまの家系 A・B は必須の確かめをハンドラの中でしており、引数無しの呼び出しが仕事を始めない保証が無いからである。
   1. 両対応のクライアントで開く（nlink-jp/mcp の client）。
   2. 記録するのは次の 2 つ。
      - `instructions` と、`tools/list` の全体。名前順に並べ、スキーマはキーの順を揃えて 1 行に詰める。
