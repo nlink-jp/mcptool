@@ -163,3 +163,21 @@ func TestCanonicalKeepsLargeIntegers(t *testing.T) {
 		t.Errorf("got %s", got)
 	}
 }
+
+// null is not wrong for an optional argument (mcptool reads it as absent), so
+// it is never chosen (second pre-release pass).
+func TestNullIsNeverTheWrongValue(t *testing.T) {
+	s := readSchema(json.RawMessage(`{"type":"object","properties":{"opt":{"type":["string","integer","boolean","array","object"]}}}`))
+	for _, p := range probes(s) {
+		if p.name == "wrong type for opt" {
+			t.Errorf("sent %v", p.args)
+		}
+	}
+}
+
+// canonical keeps the bytes of a value followed by more data.
+func TestCanonicalRefusesTrailingData(t *testing.T) {
+	if got := string(canonical(json.RawMessage(`{"a":1} {"b":2}`))); got != `{"a":1} {"b":2}` {
+		t.Errorf("got %s", got)
+	}
+}

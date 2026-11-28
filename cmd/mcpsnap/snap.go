@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"sort"
 	"strings"
 
@@ -48,6 +49,9 @@ func canonical(raw json.RawMessage) json.RawMessage {
 	var v any
 	if dec.Decode(&v) != nil {
 		return raw
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return raw // more after the value: keep the bytes as they came
 	}
 	b, err := jsonw.Marshal(v)
 	if err != nil {
@@ -131,7 +135,9 @@ func wrongValue(types []string) (any, bool) {
 	candidates := []struct {
 		typ string
 		v   any
-	}{{"integer", 0}, {"string", "mcpsnap"}, {"boolean", false}, {"array", []any{}}, {"object", map[string]any{}}, {"null", nil}}
+	}{{"integer", 0}, {"string", "mcpsnap"}, {"boolean", false}, {"array", []any{}}, {"object", map[string]any{}}}
+	// null is never chosen: an optional argument's null reads as absent, so
+	// the call would not be refused.
 	for _, c := range candidates {
 		if !declared[c.typ] {
 			return c.v, true

@@ -82,6 +82,7 @@ type field struct {
 }
 
 var (
+	rawMessage      = reflect.TypeOf(json.RawMessage(nil))
 	jsonUnmarshaler = reflect.TypeOf((*json.Unmarshaler)(nil)).Elem()
 	textUnmarshaler = reflect.TypeOf((*encoding.TextUnmarshaler)(nil)).Elem()
 )
@@ -148,6 +149,7 @@ func collectFields(t reflect.Type, index []int, out map[string]field) error {
 // contains itself ends the walk.
 func checkNested(t reflect.Type, seen map[reflect.Type]map[string]field) error {
 	chain := map[reflect.Type]bool{}
+	container := false // a slice, an array or a map on the way: the data ends the recursion
 	for {
 		switch t.Kind() {
 		case reflect.Pointer, reflect.Slice, reflect.Array, reflect.Map:
@@ -155,9 +157,13 @@ func checkNested(t reflect.Type, seen map[reflect.Type]map[string]field) error {
 				return nil
 			}
 			if chain[t] {
-				return fmt.Errorf("mcptool: the type %s refers to itself with no struct between", t)
+				if container {
+					return nil // []S or map[string]M: encoding/json reads it
+				}
+				return fmt.Errorf("mcptool: the type %s points to itself with no struct between", t)
 			}
 			chain[t] = true
+			container = container || t.Kind() != reflect.Pointer
 			t = t.Elem()
 			continue
 		}
@@ -186,8 +192,13 @@ func checkNested(t reflect.Type, seen map[reflect.Type]map[string]field) error {
 // caller's free text (design §1: such keys never go into a message).
 func containsMap(t reflect.Type, seen map[reflect.Type]bool) bool {
 	for {
-		if opaque(t) || seen[t] {
+		if seen[t] {
 			return false
+		}
+		if opaque(t) {
+			// A type that decodes itself may hold a map; json.RawMessage and
+			// interfaces report no nested path.
+			return t != rawMessage && t.Kind() != reflect.Interface
 		}
 		seen[t] = true
 		switch t.Kind() {

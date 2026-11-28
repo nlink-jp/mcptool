@@ -576,3 +576,44 @@ func TestSelfPointingTypeIsRefused(t *testing.T) {
 		t.Fatal("registration did not end")
 	}
 }
+
+// opaqueHolder decodes itself into a map: its keys must not reach a message
+// either (second pre-release pass).
+type opaqueHolder struct{ m map[string]struct{ X int } }
+
+func (o *opaqueHolder) UnmarshalJSON(b []byte) error { return json.Unmarshal(b, &o.m) }
+
+func TestKeysInsideASelfDecodingTypeAreNotEchoed(t *testing.T) {
+	s := newServer(t)
+	type args struct {
+		O opaqueHolder `json:"o"`
+	}
+	if err := mcptool.Add(s, mcptool.Tool{Name: "o", InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"o":{"type":"object"}}}`)},
+		func(ctx context.Context, a args) (any, error) { return nil, nil }); err != nil {
+		t.Fatal(err)
+	}
+	e := toolError(t, call(t, open(t, s), "o", `{"o":{"SECRETKEY":{"X":"s"}}}`))
+	if strings.Contains(e.Message, "SECRETKEY") {
+		t.Errorf("%+v", e)
+	}
+}
+
+type selfSlice []selfSlice
+type selfMap map[string]selfMap
+
+// Recursion through a slice or a map is fine (encoding/json reads it); only a
+// type pointing to itself with no container between is refused.
+func TestRecursionThroughContainersRegisters(t *testing.T) {
+	type args struct {
+		S selfSlice `json:"s"`
+		M selfMap   `json:"m"`
+	}
+	s := newServer(t)
+	if err := mcptool.Add(s, mcptool.Tool{Name: "r", InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"s":{},"m":{}}}`)},
+		func(ctx context.Context, a args) (any, error) { return len(a.S), nil }); err != nil {
+		t.Fatalf("refused: %v", err)
+	}
+	if got := text(t, call(t, open(t, s), "r", `{"s":[[[]],[]],"m":{"a":{"b":{}}}}`)); got != "2" {
+		t.Errorf("got %s", got)
+	}
+}
