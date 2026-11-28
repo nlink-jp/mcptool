@@ -58,9 +58,9 @@ func AddRaw(s *Server, t Tool, h func(ctx context.Context, args json.RawMessage)
    - Field rules:
      - an exported field states its json name (`json:"name"` or `json:"name,omitempty"`); a field without one is an error;
      - a `json:"-"` field is not counted;
-     - an untagged embedded struct has its fields promoted (the asn, cert and vpn copies dropped them).
+     - an untagged embedded struct has its fields promoted (the asn, cert and vpn copies dropped them); an embedded pointer to an unexported struct cannot be set (encoding/json refuses it too) and is an error.
    - Two fields with the same name are an error.
-   - These field rules also apply, at registration, to every nested struct type the arguments can hold (elements of arrays and slices, map values, pointer targets). A type that contains itself (`[]Node`) is remembered once seen, so the walk ends.
+   - These field rules also apply, at registration, to every nested struct type the arguments can hold (elements of arrays and slices, map values, pointer targets). A type that contains itself (`[]Node`) is remembered once seen, so the walk ends; one that points to itself with no struct between (`type P *P`) is an error.
 4. `AddNoArgs`'s schema has no `properties`, or empty ones.
 5. Tool names (characters, length, duplicates) are checked by nlink-jp/mcp's `AddTool`.
 
@@ -78,10 +78,10 @@ The `req.Arguments` nlink-jp/mcp delivers is always a JSON object (`{}` when the
    - The type is checked by the Go type. Values are not checked against the schema (a JSON Schema validator): that is new to the copies.
    - **Nested names match byte for byte too.** encoding/json matches nested struct fields case-insensitively, so before decoding the value is walked as a JSON tree and the keys of each object that lands on a struct are matched against that type's json names.
      - Elements of arrays and slices and the values of maps are followed; pointers are dereferenced, however many levels.
-     - Map keys are free names and are not matched.
+     - Map keys are free names and are not matched; nor do they go into a message's path, where they are written `*` (§1; fixed by the 2026-11-28 pre-release pass).
      - The walk stops, leaving what lies below to the type, at: a type implementing `json.Unmarshaler` or `encoding.TextUnmarshaler` (or whose pointer does; `json.RawMessage` is one), and an `interface{}` (`any`) field.
      - A mismatch is `invalid_arguments`, message `argument "<name>": unknown field "<path>"`.
-   - A path joins names and array indices with `.` (`items.1.label`). A type error's path is the one encoding/json gives, so depending on the toolchain it may lack indices (Go 1.27's default, built on jsonv2, includes them).
+   - A path joins the names and array indices inside the argument with `.` (`1.label` inside the argument `items`); a map key is `*`. A type error's path is the one encoding/json gives, so depending on the toolchain it may lack indices (Go 1.27's default, built on jsonv2, includes them) — except for an argument that can hold a map, where that path could carry keys: it is left out, and the message is `argument "<name>": a nested value must be <type>`.
    - Depth is left to encoding/json's limit (10000); a line is bounded by nlink-jp/mcp's 16 MiB.
    - An optional argument whose value is `null` is not decoded; its field stays zero.
    - Errors are `invalid_arguments` with the name in `details.argument`, worded:
@@ -192,15 +192,16 @@ var NotifyContext = signal.NotifyContext // the seam for tests
 
 **`Run`**:
 1. Makes the server's ctx with `NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)`.
-2. Calls `s.Serve(ctx, Stdin, Stdout)`, which returns on EOF, a signal or a failed write.
+2. Calls `s.Serve(ctx, Stdin, Stdout)`, which returns on EOF, a signal or a failed write, and releases the signals at once: a second Ctrl+C during the drain ends the process as it normally would.
 3. `Stop`s every `Background`, in order.
 4. `Wait`s for them in order, all within `DrainTimeout`.
-5. Calls `AfterDrain(whether all stopped)`, logging at Warn which did not.
+5. Calls `AfterDrain(whether all stopped)`, logging at Warn the index of any that did not.
 6. Returns step 2's result.
 
 **`GuardStdout`** (unix):
 - Duplicates fd 1 and returns it as an `*os.File`, then points fd 1 at fd 2: from then on, whatever a linked C library writes to stdout goes to stderr.
-- The duplicate is close-on-exec, so no child inherits the MCP stream (as report-studio's copy does).
+- The duplicate is close-on-exec, so no child inherits the MCP stream (as report-studio's copy does); `syscall.ForkLock` is held between the duplicate and close-on-exec, so a concurrent exec cannot take it.
+- It is called once: a second call would duplicate stderr.
 - `Dup3` on linux, `Dup2` on the other unixes (linux/arm64 has no `Dup2`).
 - Outside unix (windows) it does nothing and returns `os.Stdout` (as gem-scribe's copy does).
 - Four servers use it (report-studio, gem-scribe, voice-scribe, image-forge); the RFP §1 table's "three" missed report-studio.
@@ -318,12 +319,13 @@ go run github.com/nlink-jp/mcptool/cmd/mcpsnap diff before.json after.json   # e
      - `instructions` and the whole `tools/list`, sorted by name, each schema with sorted keys on one line;
      - for each tool named with `-call`, the answers to:
        - an unknown name, `{"mcpsnap_unknown":0}`;
-       - a wrong type for each declared argument (`0` for a `string`, `"mcpsnap"` otherwise), with every other required argument given a placeholder of the right type (`"mcpsnap"` for a string, `0` for a number, `false` for a boolean, `[]` for an array, `{}` for an object), so that a missing required argument is not refused first and the type check goes unrecorded. When `type` is an array, the first non-`null` type is used; with no `type` no placeholder can be chosen, and that argument's wrong-type call is not sent;
+       - a wrong type for each declared argument — a value of none of the declared types (`0`, `"mcpsnap"`, `false`, `[]`, `{}`, `null`, in that order; `number` covers `0`), and none when every type is declared — with every other required argument given a placeholder of the right type (`"mcpsnap"` for a string, `0` for a number, `false` for a boolean, `[]` for an array, `{}` for an object), so that a missing required argument is not refused first and the type check goes unrecorded. When `type` is an array, the first non-`null` type is used; with no `type` no placeholder can be chosen, and that argument's wrong-type call is not sent;
        - `{}`, when the tool has `required`.
   3. An answer is recorded as `isError` and the error's `code` and `details` only; messages change their wording and are left out.
   4. Version and name are left out; a migration changes both.
 - **`diff`** writes one line per difference, by tool and call.
 - **Safety**: it builds only calls that must be refused, and sends them only to tools the operator names.
+- **Accepted residual**: where the Go type is wider than the schema (`any`, say), a value of an undeclared type is accepted and the tool really runs; leave such tools out of `-call`. A record shows them as `answered: result`.
 
 ## 8. The starting point
 

@@ -17,7 +17,7 @@ plan). Japanese is the source.
 ## Build and test
 
 ```bash
-make build   # go build ./... (cmd/mcpsnap to dist/ from Phase 3)
+make build   # go build ./... and cmd/mcpsnap to dist/
 make test    # go test -race ./...
 make vet
 make vuln    # govulncheck

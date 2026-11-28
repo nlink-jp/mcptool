@@ -54,8 +54,7 @@ MCP のツールのサーバー。nlink-jp/mcp の `ToolServer` に作法を載�
 
 1. 未知の名前（バイトで一致させる）— `invalid_arguments`
 2. 無い、または `null` の必須の引数 — `missing_argument`
-3. 入れ子の未知の名前（配列・スライス・マップの値・ポインタの中の構造体。`json.RawMessage`・`any`・自分で読む型の中は見ません）— `invalid_arguments`
-4. 型の誤り — `invalid_arguments`。文言は引数のスキーマの `type` で言います（`argument "n" must be a number`）
+3. そのあと引数ごとに（辞書順）、入れ子の未知の名前（配列・スライス・マップの値・ポインタの中の構造体。`json.RawMessage`・`any`・自分で読む型の中は見ません。マップのキーは `*` と書きます）、続けて型の誤り — どちらも `invalid_arguments`。型は引数のスキーマの `type` で言います（`argument "n" must be a number`）
 
 `details.argument` に引数の名前が入ります（64 バイトまで、制御文字は置き換え）。名前は辞書順に見ます。空文字・範囲・形式の検査は、ハンドラに残ります。
 
@@ -137,7 +136,7 @@ pathguard の答えをそのまま返します。空の 2 つなら可。
 
 ### `Run(ctx context.Context, s *mcptool.Server, o Options) error`
 
-stdin の終わり・SIGINT か SIGTERM・書き込みの失敗のどれかまで答えます。そのあと `Background` を順にすべて止め、合わせて `DrainTimeout` のうちに待ち、すべて止まったかを `AfterDrain` に渡します。`Serve` の戻り値を返します。
+stdin の終わり・SIGINT か SIGTERM・書き込みの失敗のどれかまで答えます。そのあと `Background` を順にすべて止め、合わせて `DrainTimeout` のうちに待ち、すべて止まったかを `AfterDrain` に渡します。信号は `Serve` が戻ったときに手放すので、待ちの間の 2 回目の Ctrl+C はプロセスを終わらせます。`Serve` の戻り値を返します。
 
 ### `type Options`
 
@@ -149,7 +148,7 @@ stdin の終わり・SIGINT か SIGTERM・書き込みの失敗のどれかま�
 
 ### `GuardStdout() (*os.File, error)`
 
-unix では、fd 1 を複製し（close-on-exec）、複製を MCP の通信のために返し、fd 1 を stderr に向けます。組み込んだ C のライブラリが書いたものは stderr に行きます。ライブラリが初めて書くより前に呼びます。unix の外では `os.Stdout` を返します。
+unix では、fd 1 を複製し（close-on-exec）、複製を MCP の通信のために返し、fd 1 を stderr に向けます。組み込んだ C のライブラリが書いたものは stderr に行きます。ライブラリが初めて書くより前に、1 回だけ呼びます。unix の外では `os.Stdout` を返します。
 
 ### `NotifyContext`
 

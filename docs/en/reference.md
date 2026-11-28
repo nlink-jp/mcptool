@@ -63,11 +63,12 @@ At a call, in this order, the first problem is the answer:
 
 1. an unknown name (byte for byte) — `invalid_arguments`;
 2. a required argument absent or `null` — `missing_argument`;
-3. a nested unknown name (structs inside arrays, slices, map values and
-   pointers, not inside `json.RawMessage`, `any` or a type that decodes
-   itself) — `invalid_arguments`;
-4. a wrong type — `invalid_arguments`, worded with the argument's schema
-   `type` (`argument "n" must be a number`).
+3. then, argument by argument in lexical order: a nested unknown name
+   (structs inside arrays, slices, map values and pointers, not inside
+   `json.RawMessage`, `any` or a type that decodes itself; a map key is
+   written `*`), then a wrong type — both `invalid_arguments`, the type
+   worded with the argument's schema `type` (`argument "n" must be a
+   number`).
 
 `details.argument` names the argument (at most 64 bytes, control characters
 replaced). Names are visited in lexical order. Empty strings, ranges and
@@ -163,7 +164,9 @@ pathguard's answers unchanged; two empty strings mean allowed.
 
 Serves until stdin ends, SIGINT or SIGTERM arrives, or a write fails; then
 stops every `Background` in order, waits for them within `DrainTimeout`, and
-calls `AfterDrain` with whether they all stopped. Returns `Serve`'s result.
+calls `AfterDrain` with whether they all stopped. The signals are released
+when `Serve` returns, so a second Ctrl+C during the drain ends the process.
+Returns `Serve`'s result.
 
 ### `type Options`
 
@@ -179,8 +182,8 @@ calls `AfterDrain` with whether they all stopped. Returns `Serve`'s result.
 
 On unix: duplicates fd 1 (close-on-exec), returns the duplicate for the MCP
 stream, and points fd 1 at stderr, so a linked C library's writes go to
-stderr. Call it before the library first writes. Elsewhere it returns
-`os.Stdout`.
+stderr. Call it once, before the library first writes. Elsewhere it
+returns `os.Stdout`.
 
 ### `NotifyContext`
 
