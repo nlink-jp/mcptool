@@ -275,7 +275,7 @@ func (m *Manager[P]) Wait(timeout time.Duration) bool // satisfies serve.Backgro
 |---|---|
 | A value's JSON is one line (no indentation) | the 17 of families A/B |
 | `<`, `>` and `&` arrive unescaped | every one that wrote with `json.Marshal` |
-| Unknown name and wrong type become `invalid_arguments` | the 18 with another code or none (`invalid_input` 7, `invalid_argument` 6, no code 5) |
+| Unknown name, wrong type and a handler's own argument checks become `invalid_arguments` | the 18 with another code or none (`invalid_input` 7, `invalid_argument` 6, no code 5) |
 | A missing required argument becomes `missing_argument` | those 18, and the 4 that answered it `invalid_arguments` (bigquery, ask-gemini, ask-llm, brave-search) |
 | Refusals are worded `unknown argument "<name>"` and the like | all; splunk's `get_usage` quotes today's wording as an example and is corrected |
 | A name in another case is refused | the 8 of family C (report-studio, chrome-pilot, video-studio, voice-studio, gem-scribe, voice-scribe, image-forge, pcap) |
@@ -296,6 +296,7 @@ func (m *Manager[P]) Wait(timeout time.Duration) bool // satisfies serve.Backgro
 ```go
 type NewServer func(t testing.TB) *mcptool.Server // builds a fresh one each call (a server is served once)
 func Open(t testing.TB, newServer NewServer) *client.Client // over io.Pipe; closed by Cleanup
+func OpenWith(t testing.TB, newServer NewServer, opts client.Options) *client.Client // with the client's options (CancelNotice for a cancellation test, say)
 func Call(t testing.TB, c *client.Client, name, args string) *client.ToolResult
 func ToolError(r *client.ToolResult) (*mcptool.Error, bool) // reads an isError text block
 func ProbeMatrix(t *testing.T, newServer NewServer)        // the three probes: Expect, and no Violations or Warnings
@@ -305,6 +306,8 @@ type Contract struct {
     Retired   []string // spellings no schema or description may hold (default workspace_root, workspaceRoot, workspace_dir)
 }
 ```
+
+*(Added 2026-11-28: a hole in the policy found by asn-lookup's migration.)* `OpenWith` opens with the client's options: a cancellation test needs `CancelNotice` for `notifications/cancelled` to be sent, and 25 servers' tests use it.
 
 Closed schemas are checked at registration (§2.2), so `SchemaContract` checks only that:
 - each path tool has `work_dir` in `required`;

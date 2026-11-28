@@ -4,7 +4,7 @@
 |---|---|
 | 状態 | 承認済み（2026-11-28） |
 | 対象 | 自前の stdio MCP サーバ 32 本（組織 ADR-031 §5） |
-| 前提 | nlink-jp/mcptool v0.1.2（§8）、nlink-jp/mcp v0.4.0、nlink-jp/pathguard v0.3.1 |
+| 前提 | nlink-jp/mcptool v0.1.3（§8）、nlink-jp/mcp v0.4.0、nlink-jp/pathguard v0.3.1 |
 | 判定役 | 組織 ADR-031、mcptool の詳細設計（`design.ja.md`）、この文書、各リポの ADR |
 
 この文書は mcptool の文書であり、使う側への手引きである。各サーバは、この文書に従って自分の作業として移る（組織 ADR-025 §6）。
@@ -48,10 +48,14 @@
 - 形は `func(ctx context.Context, args A) (any, error)`。
 - 成功は値をそのまま返す（家系 A・B の字下げは無くなる。設計 §5.1）。説明書の平文は `mcptool.Text`、画像は `mcptool.Image`、そのままの block の並びは `mcptool.Blocks` で返す。
 - 失敗は `*mcptool.Error` を返す（コードはリポの定数）。コードの無いふつうの error は `internal_error` になる。
+- **ハンドラの中で見つける引数の誤り**（空文字・範囲・形式。例: rdns の「/25 の範囲は不可」）は `invalid_arguments` にし、`details.argument` に引数の名前を入れる。いま `invalid_input`・`invalid_argument` で返している 13 本も、引数の誤りはこれにそろえる（利用者の判断、2026-11-28）。読み取りで断るときと同じコードになり、呼ぶ側は引数の誤りを 1 つのコードで扱える。引数でない失敗（相手の誤り、データが無い）は、各リポのコードのまま。
+- **「どちらか 1 つ」の引数の欠け**（asn の `ip` か `ips` など）は `missing_argument` にし、`details.one_of` に名前の並びを入れる。
 - **コードを持たずに平文でエラーを返していた 5 本**（abuse・asn・icloud-relay・mac・tor-exit）は、失敗のそれぞれにコードを付ける。コードは説明書の回復の表に載せる。
 - `_meta` を読むのは workdir だけである。読むときは `mcptool.Meta(ctx)` を使う。
 
 ### 2.3 起動
+
+`instructions` は、いま `SetInstructions` で後から渡している 9 本も、`mcptool.Info` で作るときに渡す（どれも作る時点で決まっている定数である）。
 
 ```go
 s, err := mcptool.New(mcptool.Info{Name: name, Version: version, Instructions: instructions}, mcptool.Options{})
@@ -96,7 +100,7 @@ err = serve.Run(ctx, s, serve.Options{Background: ..., AfterDrain: ...})
 
 詳細設計 §5.1 の表から、そのリポに当たる行をすべて ADR に写す。
 
-- 写した行ごとに、説明書（`get_usage` とその元の文書）と、それを押さえる試験を同じコミットで直す。
+- 写した行ごとに、説明書（`get_usage` とその元の文書）と、それを押さえる試験を同じコミットで直す。シェルの e2e（`scripts/e2e.sh`）が文言やコードを照らしていれば、それも同じコミットで直す（rdns の `unknown field`・`invalid_input` など）。
 - **ここで決めたこと以外に、外から見える形を変えない。** 変わったものはすべて §5 の突き合わせで見つかり、ADR に書かれているはずである。
 
 ## 4. 移行のついでに直す、見つかった不具合
@@ -116,7 +120,8 @@ err = serve.Run(ctx, s, serve.Options{Background: ..., AfterDrain: ...})
 ## 5. 試験と突き合わせ
 
 1. **試験の形**:
-   - ツールの試験は `tooltest.Open`・`Call`・`ToolError` で書く。
+   - ツールの試験は `tooltest.Open`・`Call`・`ToolError` で書く。クライアントの選択肢が要る試験（取り消しの試験の `CancelNotice` など。25 本）は `tooltest.OpenWith` で開く。
+   - **手書きの行の試験**（19 本。`tools/call` の行を書いて、`initialize` に答える助けを通すもの）は、確かめていることで分ける。プロトコルの振る舞い（オブジェクトでない引数、未知のツール、行の上限など）を確かめるものは消す（nlink-jp/mcp が試験している）。ツールの振る舞いを確かめるものは、`tooltest.Call` に移す（生の引数の文字列を渡せる）。
    - 各リポに `tooltest.ProbeMatrix` を 1 本と、`tooltest.SchemaContract`（パスを返すツールを名指し）を 1 本置く。
    - ハンドラの中のドメインの試験は残す。
 2. **移行の前後の突き合わせ（`mcpsnap`）**:
@@ -166,6 +171,7 @@ err = serve.Run(ctx, s, serve.Options{Background: ..., AfterDrain: ...})
 - **`mcpsnap` の既定の探りを、未知の名前と型の誤りの 2 つにする。** 引数無し（`{}`）は、`-probes unknown,type,empty` のように明示したときだけ送る。§5 の理由による。
 - **`mcptool/workdir` に `Where`・`Sensitive` を足す。** 4 本が写している（`Where` は pathguard の `Where` の終わりを返す）。どちらも pathguard の判定の取り次ぎである。
 - 詳細設計 §3・§7 を改め、mcptool v0.1.2 として出す。最初のサーバの前に済ませる。下限は v0.1.1 のまま（ADR-031 §3: すべての利用側に要る直しではない）。
+- *（2026-11-28 足す。asn-lookup の移行で見つけた穴）* **`tooltest.OpenWith`** を足し、詳細設計 §6 を改めて v0.1.3 として出す。下限は v0.1.1 のまま。
 
 ## 9. この方針の外にあるもの（それぞれの作業）
 

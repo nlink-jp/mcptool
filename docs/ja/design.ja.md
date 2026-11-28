@@ -276,7 +276,7 @@ func (m *Manager[P]) Wait(timeout time.Duration) bool // serve.Background を満
 |---|---|
 | 値の JSON が 1 行になる（字下げをやめる） | 家系 A・B の 17 本 |
 | `<`・`>`・`&` が逃がされずに届く | `json.Marshal` で書いていたすべて |
-| 未知の名前・型の誤りのコードが `invalid_arguments` になる | 別のコードかコード無しの 18 本（`invalid_input` 7、`invalid_argument` 6、コード無し 5） |
+| 未知の名前・型の誤り・ハンドラの中の引数の検査のコードが `invalid_arguments` になる | 別のコードかコード無しの 18 本（`invalid_input` 7、`invalid_argument` 6、コード無し 5） |
 | 必須の欠けのコードが `missing_argument` になる | 上の 18 本と、`invalid_arguments` で返していた 4 本（bigquery・ask-gemini・ask-llm・brave-search） |
 | 拒否の文言が `unknown argument "<名前>"` などになる | 全部。splunk の `get_usage` は、いまの文言を例に載せているので直す |
 | 大文字小文字の違う名前を断る | 家系 C の 8 本（report-studio・chrome-pilot・video-studio・voice-studio・gem-scribe・voice-scribe・image-forge・pcap） |
@@ -297,6 +297,7 @@ func (m *Manager[P]) Wait(timeout time.Duration) bool // serve.Background を満
 ```go
 type NewServer func(t testing.TB) *mcptool.Server // 呼ぶたびに作り直す（1 つのサーバーは 1 回しか Serve できない）
 func Open(t testing.TB, newServer NewServer) *client.Client // io.Pipe の上。Cleanup で閉じる
+func OpenWith(t testing.TB, newServer NewServer, opts client.Options) *client.Client // クライアントの選択肢つき（取り消しの試験の CancelNotice など）
 func Call(t testing.TB, c *client.Client, name, args string) *client.ToolResult
 func ToolError(r *client.ToolResult) (*mcptool.Error, bool) // isError の text を読む
 func ProbeMatrix(t *testing.T, newServer NewServer)        // probe の 3 種。Expect、Violations と Warnings が 0 で判定
@@ -306,6 +307,8 @@ type Contract struct {
     Retired   []string // スキーマと説明に出てはならない綴り（既定 workspace_root・workspaceRoot・workspace_dir）
 }
 ```
+
+*（2026-11-28 足す。asn-lookup の移行で見つけた方針の穴）* `OpenWith` は、クライアントの選択肢を渡して開く。取り消しの試験は `CancelNotice` で `notifications/cancelled` を送らせる必要があり、25 本の試験がこれを使っている。
 
 閉じたスキーマは、登録の時点で確かめている（§2.2）。そのため、`SchemaContract` は次の 2 つだけを確かめる。
 - パスを返すツールの `work_dir` が `required` にあること

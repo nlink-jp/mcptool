@@ -4,7 +4,7 @@
 |---|---|
 | Status | Approved (2026-11-28) |
 | Scope | the 32 in-house stdio MCP servers (organization ADR-031 §5) |
-| Requires | nlink-jp/mcptool v0.1.2 (§8), nlink-jp/mcp v0.4.0, nlink-jp/pathguard v0.3.1 |
+| Requires | nlink-jp/mcptool v0.1.3 (§8), nlink-jp/mcp v0.4.0, nlink-jp/pathguard v0.3.1 |
 | Arbiters | organization ADR-031, mcptool's detailed design (`design.md`), this document, each repository's ADR |
 
 The Japanese version (`docs/ja/migration.ja.md`) is the source; this is its translation. This is mcptool's document, a guide for those who use it: each server moves as its own work, following it (organization ADR-025 §6).
@@ -48,10 +48,14 @@ The Japanese version (`docs/ja/migration.ja.md`) is the source; this is its tran
 - The shape is `func(ctx context.Context, args A) (any, error)`.
 - Success returns the value (families A/B lose their indentation; design §5.1). A manual as plain text is `mcptool.Text`, an image `mcptool.Image`, blocks as given `mcptool.Blocks`.
 - Failure returns `*mcptool.Error` (with the repository's code constant); a plain error becomes `internal_error`.
+- **An argument error found inside a handler** (an empty string, a range, a format — rdns's "a /25 block is not allowed", say) is `invalid_arguments` with the argument's name in `details.argument`. The 13 servers that answer `invalid_input` or `invalid_argument` today move their argument errors to it too (the owner's decision, 2026-11-28): the same code as a refusal at decoding, so a caller handles argument errors by one code. Failures that are not about an argument (the upstream's error, no data) keep each repository's codes.
+- **A missing "one of" argument** (asn's `ip` or `ips`, say) is `missing_argument` with the names in `details.one_of`.
 - **The five that answered errors as plain text without codes** (abuse, asn, icloud-relay, mac, tor-exit) give each failure a code, listed in the manual's recovery table.
 - Only workdir reads `_meta`, through `mcptool.Meta(ctx)`.
 
 ### 2.3 Serving
+
+`instructions` go into `mcptool.Info` at creation, also for the nine that pass them later with `SetInstructions` today (each is a constant known at creation).
 
 ```go
 s, err := mcptool.New(mcptool.Info{Name: name, Version: version, Instructions: instructions}, mcptool.Options{})
@@ -96,7 +100,7 @@ The logger stays the repository's own (`internal/logging` and the like).
 
 Every row of detailed design §5.1's table that applies goes into the repository's ADR.
 
-- For each row, the manual (`get_usage` and its source) and the tests pinning it change in the same commit.
+- For each row, the manual (`get_usage` and its source) and the tests pinning it change in the same commit — and so does a shell e2e (`scripts/e2e.sh`) that checks wording or codes (rdns's `unknown field`, `invalid_input` and the like).
 - **Nothing else that clients see changes.** Every change is found by §5's comparison and is written in the ADR.
 
 ## 4. Defects fixed along the way
@@ -116,7 +120,8 @@ A defect found during the migration is fixed the same way and recorded (the owne
 ## 5. Tests and the comparison
 
 1. **Test shape**:
-   - tool tests use `tooltest.Open`, `Call` and `ToolError`;
+   - tool tests use `tooltest.Open`, `Call` and `ToolError`; a test that needs the client's options (`CancelNotice` for a cancellation test, say; 25 servers) opens with `tooltest.OpenWith`;
+   - **hand-written line tests** (19 servers: `tools/call` lines written by hand through a helper that answers `initialize`) are sorted by what they check: protocol behaviour (non-object arguments, an unknown tool, the line limit and the like) is removed — nlink-jp/mcp tests it; tool behaviour moves to `tooltest.Call`, which takes the raw arguments as a string;
    - each repository has one `tooltest.ProbeMatrix` and one `tooltest.SchemaContract` (naming its path tools);
    - domain tests inside handlers stay.
 2. **The before/after comparison (`mcpsnap`)**:
@@ -166,6 +171,7 @@ A defect found during the migration is fixed the same way and recorded (the owne
 - **`mcpsnap` defaults to two probes, an unknown name and a wrong type.** A call without arguments (`{}`) is sent only when named, as in `-probes unknown,type,empty` (§5's reason).
 - **`mcptool/workdir` gains `Where` and `Sensitive`.** Four servers copy them (`Where` returns the end of pathguard's `Where`); both carry pathguard's judgement.
 - Detailed design §3 and §7 change, released as mcptool v0.1.2, before the first server. The floor stays v0.1.1 (ADR-031 §3: not a fix every consumer must have).
+- *(Added 2026-11-28: a hole found by asn-lookup's migration.)* **`tooltest.OpenWith`**, detailed design §6 changed, released as v0.1.3; the floor stays v0.1.1.
 
 ## 9. Outside this policy (each its own work)
 
