@@ -293,7 +293,7 @@ func Open(t testing.TB, newServer NewServer) *client.Client // over io.Pipe; clo
 func Call(t testing.TB, c *client.Client, name, args string) *client.ToolResult
 func ToolError(r *client.ToolResult) (*mcptool.Error, bool) // reads an isError text block
 func ProbeMatrix(t *testing.T, newServer NewServer)        // the three probes: Expect, and no Violations or Warnings
-func SchemaContract(t *testing.T, s *mcptool.Server, c Contract)
+func SchemaContract(t testing.TB, s *mcptool.Server, c Contract)
 type Contract struct {
     PathTools []string // tools that return a path (work_dir is required)
     Retired   []string // spellings no schema or description may hold (default workspace_root, workspaceRoot, workspace_dir)

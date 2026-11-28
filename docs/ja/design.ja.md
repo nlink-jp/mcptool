@@ -294,7 +294,7 @@ func Open(t testing.TB, newServer NewServer) *client.Client // io.Pipe の上。
 func Call(t testing.TB, c *client.Client, name, args string) *client.ToolResult
 func ToolError(r *client.ToolResult) (*mcptool.Error, bool) // isError の text を読む
 func ProbeMatrix(t *testing.T, newServer NewServer)        // probe の 3 種。Expect、Violations と Warnings が 0 で判定
-func SchemaContract(t *testing.T, s *mcptool.Server, c Contract)
+func SchemaContract(t testing.TB, s *mcptool.Server, c Contract)
 type Contract struct {
     PathTools []string // パスを返すツール（work_dir が必須であること）
     Retired   []string // スキーマと説明に出てはならない綴り（既定 workspace_root・workspaceRoot・workspace_dir）
