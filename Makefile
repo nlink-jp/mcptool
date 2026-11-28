@@ -1,9 +1,11 @@
-# mcptool is a library. `build` compiles every package.
+# mcptool is a library. `build` compiles every package; the snapshot command
+# (cmd/mcpsnap, used with go run) is the only binary, and it goes to dist/.
 
 .PHONY: build test vet vuln clean
 
 build:
 	go build ./...
+	go build -o dist/mcpsnap ./cmd/mcpsnap
 
 # test also builds the stdout guard for the platforms the servers ship
 # (design §4: Dup3 on linux, Dup2 on the other unixes, nothing elsewhere).
