@@ -77,7 +77,7 @@ err = serve.Run(ctx, s, serve.Options{Background: ..., AfterDrain: ...})
   - `RequiredHint` は、いまの文をそのまま使う（`work_dir_required` の文言を変えない）。
 - `Resolve(ctx, arg)`・`Validate`・`CheckBeneath` は同じ名前で呼べる。
 - `LocalPath` と `OutboundPath` は `(reason, why)` の 2 つを返す。chrome-pilot の `details.reason` はこれを使う。いま 1 つを返している写し（video-studio・voice-studio・image-forge）は、呼ぶ側で `why` を使う。
-- `Where`・`Sensitive`・`SensitiveOutbound` は、`mcptool/workdir` のものを使う（§8。data-toolbox・pcap・gem-scribe・voice-scribe が使っている）。
+- `Where`・`Sensitive` は、`mcptool/workdir` のものを使う（§8。data-toolbox・pcap・gem-scribe・voice-scribe が使っている）。
 - **opencti** は、pathguard の `workdir` を直に呼んでいる。これを `mcptool/workdir` にする。`*workdir.Error` を `errors.As` で見ている 3 か所（`internal/mcp/tools.go`・`internal/app/commands.go`）は `*mcptool.Error` に直し、CLI の `file --out` の経路も試験する。
 
 ### 2.5 ジョブ
@@ -164,7 +164,7 @@ err = serve.Run(ctx, s, serve.Options{Background: ..., AfterDrain: ...})
 ## 8. この方針に合わせて mcptool を変えるもの
 
 - **`mcpsnap` の既定の探りを、未知の名前と型の誤りの 2 つにする。** 引数無し（`{}`）は、`-probes unknown,type,empty` のように明示したときだけ送る。§5 の理由による。
-- **`mcptool/workdir` に `Where`・`Sensitive`・`SensitiveOutbound` を足す。** 4 本が 5 行ずつ写している（`Where` は pathguard の `Where` の終わりを返す）。どれも pathguard の判定の取り次ぎである。
+- **`mcptool/workdir` に `Where`・`Sensitive` を足す。** 4 本が写している（`Where` は pathguard の `Where` の終わりを返す）。どちらも pathguard の判定の取り次ぎである。
 - 詳細設計 §3・§7 を改め、mcptool v0.1.2 として出す。最初のサーバの前に済ませる。下限は v0.1.1 のまま（ADR-031 §3: すべての利用側に要る直しではない）。
 
 ## 9. この方針の外にあるもの（それぞれの作業）

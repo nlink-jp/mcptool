@@ -34,7 +34,7 @@ func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
 func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: mcpsnap record [-call t1,t2] -- <command> [args] | mcpsnap diff before.json after.json")
+		fmt.Fprintln(stderr, "usage: mcpsnap record [-call t1,t2] [-probes unknown,type,empty] -- <command> [args] | mcpsnap diff before.json after.json")
 		return 2
 	}
 	switch args[0] {

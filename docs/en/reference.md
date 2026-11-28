@@ -160,10 +160,10 @@ Where `p` is, or would be: every link on it followed, a dangling one by its
 target, the rest appended (the end of pathguard's walk); `p` when pathguard
 cannot place it.
 
-### `Sensitive(paths ...string) string`, `SensitiveOutbound(paths ...string) string`
+### `Sensitive(paths ...string) string`
 
-pathguard's judgement of whether a path may be read or written here, or sent
-off the machine: the reason, or `""`. Pass every spelling (as given, and
+pathguard's judgement of whether a path may be read or written here: the
+reason, or `""`. Pass every spelling (as given, and
 resolved).
 
 ### `MetaKey`, `CodeRequired`, `CodeInvalid`, `CodeNotFound`, `CodeNotWritable`, `CodeDenied`

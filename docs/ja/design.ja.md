@@ -166,10 +166,9 @@ func (r Resolver) LocalPath(raw, resolved string) (reason, why string)    // pat
 func (r Resolver) OutboundPath(raw, resolved string) (reason, why string)
 func Where(p string) string                        // pathguard.Where の終わり。リンクをたどった先。無ければ p
 func Sensitive(paths ...string) string              // pgwd.Sensitive。読み書きを断る理由、空なら可
-func SensitiveOutbound(paths ...string) string      // pgwd.SensitiveOutbound。外へ送るのを断る理由
 ```
 
-*（2026-11-28 足す。移行の方針 §8）* `Where`・`Sensitive`・`SensitiveOutbound` は、data-toolbox・pcap・gem-scribe・voice-scribe が 5 行ずつ写していた取り次ぎである。判定そのものは pathguard のものをそのまま使う。
+*（2026-11-28 足す。移行の方針 §8）* `Where`・`Sensitive` は、data-toolbox・pcap・gem-scribe・voice-scribe が写していた取り次ぎである（写しに無い `SensitiveOutbound` は持たない）。判定そのものは pathguard のものをそのまま使う。
 
 - pathguard の `*workdir.Error` は、同じ `Code`・`Message`・`Details` の `*mcptool.Error` に移す。
 - ほかの error は、そのまま返す。
@@ -315,7 +314,7 @@ type Contract struct {
 ## 7. `cmd/mcpsnap`
 
 ```
-go run github.com/nlink-jp/mcptool/cmd/mcpsnap record [-call t1,t2] -- <command> [args] > snap.json
+go run github.com/nlink-jp/mcptool/cmd/mcpsnap record [-call t1,t2] [-probes unknown,type,empty] -- <command> [args] > snap.json
 go run github.com/nlink-jp/mcptool/cmd/mcpsnap diff before.json after.json   # 違えば exit 1
 ```
 

@@ -86,10 +86,12 @@ func TestDefaultProbesLeaveOutNoArguments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var names []string
 	for _, p := range probes(readSchema(json.RawMessage(echoSchema)), sel) {
-		if p.name == "no arguments" {
-			t.Errorf("the default sent {}")
-		}
+		names = append(names, p.name)
+	}
+	if got := strings.Join(names, ", "); got != "unknown argument, wrong type for n, wrong type for text" {
+		t.Errorf("default probes: %s", got)
 	}
 	if _, err := parseProbes("unknown,bogus"); err == nil {
 		t.Error("an unknown probe name was accepted")
@@ -119,6 +121,14 @@ func TestAChangedCodeIsADifference(t *testing.T) {
 	}
 	if strings.Contains(joined, "instructions") || strings.Contains(joined, "tool echo") {
 		t.Errorf("only the calls differ:\n%s", joined)
+	}
+}
+
+// -probes is wired: an unknown kind stops the command before it starts anything.
+func TestProbesFlag(t *testing.T) {
+	var out, errb bytes.Buffer
+	if code := run([]string{"record", "-probes", "bogus", "--", "never-run"}, &out, &errb); code != 2 || !strings.Contains(errb.String(), "unknown probe") {
+		t.Errorf("exit %d: %s", code, errb.String())
 	}
 }
 

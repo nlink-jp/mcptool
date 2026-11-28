@@ -112,9 +112,6 @@ func TestWhereAndSensitive(t *testing.T) {
 	if got, p := workdir.Sensitive(key), pgwd.Sensitive(key); got == "" || got != p {
 		t.Errorf("Sensitive %q, pathguard %q", got, p)
 	}
-	if got, p := workdir.SensitiveOutbound(key), pgwd.SensitiveOutbound(key); got == "" || got != p {
-		t.Errorf("SensitiveOutbound %q, pathguard %q", got, p)
-	}
 	if got := workdir.Sensitive(real); got != "" {
 		t.Errorf("a plain directory is sensitive: %q", got)
 	}

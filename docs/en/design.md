@@ -166,10 +166,9 @@ func (r Resolver) LocalPath(raw, resolved string) (reason, why string)    // as 
 func (r Resolver) OutboundPath(raw, resolved string) (reason, why string)
 func Where(p string) string                        // the end of pathguard.Where: where p is, links followed; p when unknown
 func Sensitive(paths ...string) string              // pgwd.Sensitive: why it may not be read or written, or ""
-func SensitiveOutbound(paths ...string) string      // pgwd.SensitiveOutbound: why it may not be sent off the machine
 ```
 
-*(Added 2026-11-28, migration policy §8.)* `Where`, `Sensitive` and `SensitiveOutbound` are the pass-throughs data-toolbox, pcap, gem-scribe and voice-scribe each copied in five lines; the judgement itself stays pathguard's.
+*(Added 2026-11-28, migration policy §8.)* `Where` and `Sensitive` are the pass-throughs data-toolbox, pcap, gem-scribe and voice-scribe copied (`SensitiveOutbound`, which no copy has, is not held); the judgement itself stays pathguard's.
 
 - pathguard's `*workdir.Error` becomes an `*mcptool.Error` with the same `Code`, `Message` and `Details`.
 - Any other error is returned as it is.
@@ -314,7 +313,7 @@ Closed schemas are checked at registration (§2.2), so `SchemaContract` checks o
 ## 7. `cmd/mcpsnap`
 
 ```
-go run github.com/nlink-jp/mcptool/cmd/mcpsnap record [-call t1,t2] -- <command> [args] > snap.json
+go run github.com/nlink-jp/mcptool/cmd/mcpsnap record [-call t1,t2] [-probes unknown,type,empty] -- <command> [args] > snap.json
 go run github.com/nlink-jp/mcptool/cmd/mcpsnap diff before.json after.json   # exit 1 on a difference
 ```
 

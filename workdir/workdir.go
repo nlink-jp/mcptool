@@ -76,9 +76,6 @@ func Where(p string) string {
 // the caller gave it, and resolved.
 func Sensitive(paths ...string) string { return pgwd.Sensitive(paths...) }
 
-// SensitiveOutbound reports why a path may not be sent off the machine, or "".
-func SensitiveOutbound(paths ...string) string { return pgwd.SensitiveOutbound(paths...) }
-
 // toolError carries pathguard's refusal over as an mcptool.Error with the
 // same code, message and details; any other error is returned as it is.
 func toolError(err error) error {

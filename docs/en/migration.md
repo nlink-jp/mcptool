@@ -77,7 +77,7 @@ The logger stays the repository's own (`internal/logging` and the like).
   - `RequiredHint` keeps today's sentence (the `work_dir_required` message does not change).
 - `Resolve(ctx, arg)`, `Validate` and `CheckBeneath` keep their names.
 - `LocalPath` and `OutboundPath` return `(reason, why)`; chrome-pilot's `details.reason` uses the first. The copies that return one value today (video-studio, voice-studio, image-forge) use `why` at the call site.
-- `Where`, `Sensitive` and `SensitiveOutbound` come from `mcptool/workdir` (§8; data-toolbox, pcap, gem-scribe and voice-scribe use them).
+- `Where` and `Sensitive` come from `mcptool/workdir` (§8; data-toolbox, pcap, gem-scribe and voice-scribe use them).
 - **opencti** calls pathguard's `workdir` directly and moves to `mcptool/workdir`. Its three `errors.As` checks for `*workdir.Error` (`internal/mcp/tools.go`, `internal/app/commands.go`) become `*mcptool.Error`, and the CLI's `file --out` path gets a test.
 
 ### 2.5 Jobs
@@ -164,7 +164,7 @@ A defect found during the migration is fixed the same way and recorded (the owne
 ## 8. What mcptool changes for this policy
 
 - **`mcpsnap` defaults to two probes, an unknown name and a wrong type.** A call without arguments (`{}`) is sent only when named, as in `-probes unknown,type,empty` (§5's reason).
-- **`mcptool/workdir` gains `Where`, `Sensitive` and `SensitiveOutbound`.** Four servers copy them in five lines each (`Where` returns the end of pathguard's `Where`); all three carry pathguard's judgement.
+- **`mcptool/workdir` gains `Where` and `Sensitive`.** Four servers copy them (`Where` returns the end of pathguard's `Where`); both carry pathguard's judgement.
 - Detailed design §3 and §7 change, released as mcptool v0.1.2, before the first server. The floor stays v0.1.1 (ADR-031 §3: not a fix every consumer must have).
 
 ## 9. Outside this policy (each its own work)

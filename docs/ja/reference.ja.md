@@ -132,9 +132,9 @@ pathguard の答えをそのまま返します。空の 2 つなら可。
 
 `p` のある場所、またはあるはずの場所。リンクをすべてたどり、壊れたリンクはその行き先、残りはつなげます（pathguard の walk の終わり）。pathguard が置けなければ `p`。
 
-### `Sensitive(paths ...string) string`、`SensitiveOutbound(paths ...string) string`
+### `Sensitive(paths ...string) string`
 
-この機械で読み書きしてよいか、外へ送ってよいかの、pathguard の判定。理由か `""` を返します。すべての綴り（渡されたまま、と解決した形）を渡します。
+この機械で読み書きしてよいかの、pathguard の判定。理由か `""` を返します。すべての綴り（渡されたまま、と解決した形）を渡します。
 
 ### `MetaKey`、`CodeRequired`、`CodeInvalid`、`CodeNotFound`、`CodeNotWritable`、`CodeDenied`
 

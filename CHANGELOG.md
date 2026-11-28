@@ -8,8 +8,8 @@ to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- `workdir.Where`, `workdir.Sensitive` and `workdir.SensitiveOutbound`: the
-  pass-throughs to pathguard that four servers copied (migration policy §8).
+- `workdir.Where` and `workdir.Sensitive`: the pass-throughs to pathguard
+  that four servers copied (migration policy §8).
 - `mcpsnap record -probes`: the kinds of call to send (`unknown`, `type`,
   `empty`).
 
