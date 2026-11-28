@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/nlink-jp/pathguard"
 	pgwd "github.com/nlink-jp/pathguard/workdir"
 
 	"github.com/nlink-jp/mcptool"
@@ -59,6 +60,24 @@ func (r Resolver) LocalPath(raw, resolved string) (reason, why string) {
 func (r Resolver) OutboundPath(raw, resolved string) (reason, why string) {
 	return r.r.OutboundPath(raw, resolved)
 }
+
+// Where returns where p is, or would be: every link on it followed, a
+// dangling one by its target, and the rest appended — the end of
+// pathguard's walk (pathguard.Where). When pathguard cannot place it, p.
+func Where(p string) string {
+	if end, ok := pathguard.Where(p); ok {
+		return end
+	}
+	return p
+}
+
+// Sensitive reports why a path may not be read or written on a caller's
+// say-so, or "" (pathguard's judgement). Pass every spelling there is: as
+// the caller gave it, and resolved.
+func Sensitive(paths ...string) string { return pgwd.Sensitive(paths...) }
+
+// SensitiveOutbound reports why a path may not be sent off the machine, or "".
+func SensitiveOutbound(paths ...string) string { return pgwd.SensitiveOutbound(paths...) }
 
 // toolError carries pathguard's refusal over as an mcptool.Error with the
 // same code, message and details; any other error is returned as it is.

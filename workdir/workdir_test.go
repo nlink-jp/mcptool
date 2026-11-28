@@ -87,3 +87,35 @@ func TestCheckBeneath(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+// Migration policy §8: the pass-throughs four servers copied answer as
+// pathguard does.
+func TestWhereAndSensitive(t *testing.T) {
+	dir := t.TempDir()
+	real := filepath.Join(dir, "real")
+	if err := os.Mkdir(real, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	want, _ := filepath.EvalSymlinks(real)
+	if got := workdir.Where(link); got != want {
+		t.Errorf("Where(link) = %q, want %q", got, want)
+	}
+	if got := workdir.Where(filepath.Join(link, "missing")); got != filepath.Join(want, "missing") {
+		t.Errorf("Where of a missing file %q", got)
+	}
+	home, _ := os.UserHomeDir()
+	key := filepath.Join(home, ".ssh", "id_ed25519")
+	if got, p := workdir.Sensitive(key), pgwd.Sensitive(key); got == "" || got != p {
+		t.Errorf("Sensitive %q, pathguard %q", got, p)
+	}
+	if got, p := workdir.SensitiveOutbound(key), pgwd.SensitiveOutbound(key); got == "" || got != p {
+		t.Errorf("SensitiveOutbound %q, pathguard %q", got, p)
+	}
+	if got := workdir.Sensitive(real); got != "" {
+		t.Errorf("a plain directory is sensitive: %q", got)
+	}
+}
