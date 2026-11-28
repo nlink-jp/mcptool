@@ -6,6 +6,25 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `workdir.Where`, `workdir.Sensitive` and `workdir.SensitiveOutbound`: the
+  pass-throughs to pathguard that four servers copied (migration policy §8).
+- `mcpsnap record -probes`: the kinds of call to send (`unknown`, `type`,
+  `empty`).
+
+### Changed
+
+- `mcpsnap` sends an unknown argument and a wrong type by default; a call
+  without arguments only when `-probes` names `empty`. Today's servers check
+  required arguments inside their handlers, with no guarantee such a call
+  starts no work (migration policy §5).
+
+### Documentation
+
+- `docs/{ja,en}/migration`: the common policy for moving the 32 servers
+  (organization ADR-031 §5).
+
 ## [0.1.1] - 2026-11-28
 
 ### Fixed
