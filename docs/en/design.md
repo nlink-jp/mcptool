@@ -215,6 +215,7 @@ type Options struct {
     Unbounded    bool // no queue: a submitted job runs at once
     MaxLive      int  // queued plus running; default 128; beyond it ErrTooMany
     KeepFinished int  // finished jobs kept; default 32; the oldest go first
+    Logger       *slog.Logger // where a panic's stack goes; nil: Warn and above to stderr
 }
 type Work[P any] func(ctx context.Context, report func(P)) (any, error)
 type Snapshot[P any] struct {

@@ -215,6 +215,7 @@ type Options struct {
     Unbounded    bool // 真なら待ち行列を持たず、投げたらすぐ走らせる
     MaxLive      int  // 待ち＋走っている数の上限。既定 128。超えたら ErrTooMany
     KeepFinished int  // 終わったジョブを残す数。既定 32。古いものから捨てる
+    Logger       *slog.Logger // panic のスタックを出す先。nil なら stderr へ Warn 以上
 }
 type Work[P any] func(ctx context.Context, report func(P)) (any, error)
 type Snapshot[P any] struct {
