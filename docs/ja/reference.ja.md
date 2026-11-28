@@ -88,7 +88,7 @@ details を 1 つ足した写し、details を入れ替えた写し、再試行�
 
 ### `CodeInvalidArguments`、`CodeMissingArgument`、`CodeInternal`
 
-`invalid_arguments`・`missing_argument`・`internal_error`。ハンドラが返したふつうの Go の error と、書き出せない結果は `internal_error` になります。
+`invalid_arguments`（未知の名前・型の誤り・ハンドラ自身の引数の検査）・`missing_argument`（必須の引数。「どちらか 1 つ」の欠けは `details.one_of` つき）・`internal_error`。ハンドラが返したふつうの Go の error と、書き出せない結果は `internal_error` になります。
 
 ### `type Content`
 

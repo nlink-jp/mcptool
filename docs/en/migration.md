@@ -49,7 +49,8 @@ The Japanese version (`docs/ja/migration.ja.md`) is the source; this is its tran
 - Success returns the value (families A/B lose their indentation; design §5.1). A manual as plain text is `mcptool.Text`, an image `mcptool.Image`, blocks as given `mcptool.Blocks`.
 - Failure returns `*mcptool.Error` (with the repository's code constant); a plain error becomes `internal_error`.
 - **An argument error found inside a handler** (an empty string, a range, a format — rdns's "a /25 block is not allowed", say) is `invalid_arguments` with the argument's name in `details.argument`. The 13 servers that answer `invalid_input` or `invalid_argument` today move their argument errors to it too (the owner's decision, 2026-11-28): the same code as a refusal at decoding, so a caller handles argument errors by one code. Failures that are not about an argument (the upstream's error, no data) keep each repository's codes.
-- **A missing "one of" argument** (asn's `ip` or `ips`, say) is `missing_argument` with the names in `details.one_of`.
+- **A missing "one of" argument** (asn's `ip` or `ips`, say) is `missing_argument` with `details.one_of`, an array of the arguments' names as strings (no `details.argument`).
+- Both show only in calls `mcpsnap` does not send; each repository's `tooltest` tests pin them (§5).
 - **The five that answered errors as plain text without codes** (abuse, asn, icloud-relay, mac, tor-exit) give each failure a code, listed in the manual's recovery table.
 - Only workdir reads `_meta`, through `mcptool.Meta(ctx)`.
 
@@ -101,7 +102,7 @@ The logger stays the repository's own (`internal/logging` and the like).
 Every row of detailed design §5.1's table that applies goes into the repository's ADR.
 
 - For each row, the manual (`get_usage` and its source) and the tests pinning it change in the same commit — and so does a shell e2e (`scripts/e2e.sh`) that checks wording or codes (rdns's `unknown field`, `invalid_input` and the like).
-- **Nothing else that clients see changes.** Every change is found by §5's comparison and is written in the ADR.
+- **Nothing else that clients see changes.** A change in calls refused at decoding is found by §5's comparison; a handler's own errors (§2.2) are not seen by it and are pinned by each repository's `tooltest` tests. Both are written in the ADR.
 
 ## 4. Defects fixed along the way
 
@@ -126,8 +127,8 @@ A defect found during the migration is fixed the same way and recorded (the owne
    - domain tests inside handlers stay.
 2. **The before/after comparison (`mcpsnap`)**:
    - record the version before (the one installed today) and after (the `dist/` binary), and compare;
-   - run it by version: `go run github.com/nlink-jp/mcptool/cmd/mcpsnap@v0.1.2 …` — without a version, inside a server's module, the mcpsnap of its go.mod's version runs;
-   - the only differences are the rows §3 put in the ADR and the changes §2.1 decided; an unexplained difference stops the release;
+   - run it by version: `go run github.com/nlink-jp/mcptool/cmd/mcpsnap@v0.1.3 …` — without a version, inside a server's module, the mcpsnap of its go.mod's version runs;
+   - the only differences are the rows §3 put in the ADR and the changes §2.1 decided (a handler's own errors are pinned by tests, not by the comparison); an unexplained difference stops the release;
    - **the calls sent**: `mcpsnap` defaults to an unknown name and a wrong type only (§8's change); every one of the 32 refuses both before any work starts today (checked 2026-11-28);
    - no call without arguments (`{}`): families A/B check required arguments inside handlers today. Every one checked refused before any I/O, but nothing guarantees it, family C included. The `missing_argument` answers are pinned by each repository's `tooltest` tests, not by the comparison;
    - left out of `-call`:

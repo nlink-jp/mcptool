@@ -68,6 +68,7 @@ job is its failure; beyond `MaxLive` (128) a submit is refused at once.
 ```go
 tooltest.ProbeMatrix(t, newServer) // legacy-only, dual and modern-only clients
 c := tooltest.Open(t, newServer)
+c2 := tooltest.OpenWith(t, newServer, client.Options{CancelNotice: true}) // for cancellation tests
 res := tooltest.Call(t, c, "echo", `{"text":"hi"}`)
 e, isErr := tooltest.ToolError(res)
 tooltest.SchemaContract(t, s, tooltest.Contract{PathTools: []string{"render"}})
@@ -86,7 +87,7 @@ go run github.com/nlink-jp/mcptool/cmd/mcpsnap diff before.json after.json
 It sends only calls a tool must refuse, and only to the tools named with
 `-call`: by default an unknown argument and a wrong type; a call without
 arguments only with `-probes unknown,type,empty`. Run it by version
-(`…/cmd/mcpsnap@v0.1.2`), cut off from credentials (see
+(`…/cmd/mcpsnap@v0.1.3`), cut off from credentials (see
 `docs/en/migration.md` §5).
 
 ## Design

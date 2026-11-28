@@ -108,7 +108,9 @@ Copies with a detail added, the details replaced, or marked retryable.
 
 ### `CodeInvalidArguments`, `CodeMissingArgument`, `CodeInternal`
 
-`invalid_arguments`, `missing_argument`, `internal_error`. A plain Go error
+`invalid_arguments` (an unknown name, a wrong type, or a handler's own check of
+an argument), `missing_argument` (a required argument; with `details.one_of`
+for a missing one-of argument), `internal_error`. A plain Go error
 from a handler, or a result that cannot be encoded, is `internal_error`.
 
 ### `type Content`

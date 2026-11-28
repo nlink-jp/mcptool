@@ -10,7 +10,7 @@
 ## 1. 共通の取り決め
 
 - **書き出し**: JSON は、HTML の文字（`<`・`>`・`&`）を逃がさず、1 行で書く（nlink-jp/mcp の design §1 と同じ）。内部のエンコーダ `internal/jsonw` を 1 つだけ使う。アーキテクチャの試験で、ほかの書き方を構文木から拒む。
-- **相手の値を文言に入れるとき**: 入れてよいのは引数の名前（入れ子の欄の名前を含む）だけである。64 バイトまでで、文字の途中では切らない。制御文字は `?` に置き換える。`details.argument` にも同じ形で入れる。引数の値は入れない。
+- **相手の値を文言に入れるとき**: 入れてよいのは引数の名前（入れ子の欄の名前を含む）だけである。64 バイトまでで、文字の途中では切らない。制御文字は `?` に置き換える。`details.argument` と `details.one_of` の名前にも同じ形で入れる。引数の値は入れない。
 - **ログ**: 引数と結果の中身は出さない。出すのは、ツールの名前・かかった時間・大きさ・誤りのコードだけである。
 - **panic**: 入力によって panic しない。ハンドラの panic は nlink-jp/mcp が -32603 にする。ジョブの panic は §5 で拾う。
 
@@ -278,6 +278,7 @@ func (m *Manager[P]) Wait(timeout time.Duration) bool // serve.Background を満
 | `<`・`>`・`&` が逃がされずに届く | `json.Marshal` で書いていたすべて |
 | 未知の名前・型の誤り・ハンドラの中の引数の検査のコードが `invalid_arguments` になる | 別のコードかコード無しの 18 本（`invalid_input` 7、`invalid_argument` 6、コード無し 5） |
 | 必須の欠けのコードが `missing_argument` になる | 上の 18 本と、`invalid_arguments` で返していた 4 本（bigquery・ask-gemini・ask-llm・brave-search） |
+| 「どちらか 1 つ」の引数の欠けが `missing_argument` と `details.one_of`（名前の配列）になる | その形の引数を持つリポ（asn の `ip`/`ips` など） |
 | 拒否の文言が `unknown argument "<名前>"` などになる | 全部。splunk の `get_usage` は、いまの文言を例に載せているので直す |
 | 大文字小文字の違う名前を断る | 家系 C の 8 本（report-studio・chrome-pilot・video-studio・voice-studio・gem-scribe・voice-scribe・image-forge・pcap） |
 | 引数を読まないハンドラが未知の名前を断る | report-studio（`get_usage`）、chrome-pilot（`list_pages`）、pcap（`get_usage`・`describe_runtime`） |

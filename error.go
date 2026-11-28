@@ -14,7 +14,7 @@ type Error struct {
 
 // The codes this module answers with itself.
 const (
-	CodeInvalidArguments = "invalid_arguments" // an unknown argument name, or a wrong type
+	CodeInvalidArguments = "invalid_arguments" // an unknown argument name, a wrong type, or a handler's own argument check
 	CodeMissingArgument  = "missing_argument"  // a required argument absent or null
 	CodeInternal         = "internal_error"    // a plain Go error, or a result that cannot be encoded
 )

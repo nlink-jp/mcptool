@@ -55,6 +55,7 @@ err = serve.Run(ctx, s, serve.Options{
 ```go
 tooltest.ProbeMatrix(t, newServer) // 旧方式だけ・両対応・新方式だけのクライアント
 c := tooltest.Open(t, newServer)
+c2 := tooltest.OpenWith(t, newServer, client.Options{CancelNotice: true}) // 取り消しの試験に
 res := tooltest.Call(t, c, "echo", `{"text":"hi"}`)
 e, isErr := tooltest.ToolError(res)
 tooltest.SchemaContract(t, s, tooltest.Contract{PathTools: []string{"render"}})
@@ -70,7 +71,7 @@ go run github.com/nlink-jp/mcptool/cmd/mcpsnap record -call echo -- ./dist/new-b
 go run github.com/nlink-jp/mcptool/cmd/mcpsnap diff before.json after.json
 ```
 
-送るのは、ツールが断るはずの呼び出しだけで、送る先は `-call` で名指ししたツールだけである。既定は未知の名前と型の誤りで、引数無しの呼び出しは `-probes unknown,type,empty` で明示したときだけ送る。版を名指しし（`…/cmd/mcpsnap@v0.1.2`）、資格情報から切り離して走らせる（`docs/ja/migration.ja.md` §5）。
+送るのは、ツールが断るはずの呼び出しだけで、送る先は `-call` で名指ししたツールだけである。既定は未知の名前と型の誤りで、引数無しの呼び出しは `-probes unknown,type,empty` で明示したときだけ送る。版を名指しし（`…/cmd/mcpsnap@v0.1.3`）、資格情報から切り離して走らせる（`docs/ja/migration.ja.md` §5）。
 
 ## 設計
 

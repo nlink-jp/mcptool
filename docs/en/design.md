@@ -10,7 +10,7 @@ The Japanese version (`docs/ja/design.ja.md`) is the source; this is its transla
 ## 1. Common rules
 
 - **Output**: JSON is written on one line without escaping HTML characters (`<`, `>`, `&`), as in nlink-jp/mcp's design §1, through one internal encoder, `internal/jsonw`. An architecture test refuses any other way of writing it, from the syntax tree.
-- **Peer values in messages**: only argument names (nested field names included) go into a message — at most 64 bytes, never cut inside a character, control characters replaced by `?` — and into `details.argument` in the same form. Argument values never do.
+- **Peer values in messages**: only argument names (nested field names included) go into a message — at most 64 bytes, never cut inside a character, control characters replaced by `?` — and into `details.argument` and `details.one_of`'s names in the same form. Argument values never do.
 - **Logs**: never the content of arguments or results; only the tool's name, the time taken, sizes and error codes.
 - **Panics**: no input makes the module panic. A handler's panic is answered -32603 by nlink-jp/mcp; a job's panic is caught in §5.
 
@@ -277,6 +277,7 @@ func (m *Manager[P]) Wait(timeout time.Duration) bool // satisfies serve.Backgro
 | `<`, `>` and `&` arrive unescaped | every one that wrote with `json.Marshal` |
 | Unknown name, wrong type and a handler's own argument checks become `invalid_arguments` | the 18 with another code or none (`invalid_input` 7, `invalid_argument` 6, no code 5) |
 | A missing required argument becomes `missing_argument` | those 18, and the 4 that answered it `invalid_arguments` (bigquery, ask-gemini, ask-llm, brave-search) |
+| A missing "one of" argument becomes `missing_argument` with `details.one_of` (an array of names) | those with such arguments (asn's `ip`/`ips`, say) |
 | Refusals are worded `unknown argument "<name>"` and the like | all; splunk's `get_usage` quotes today's wording as an example and is corrected |
 | A name in another case is refused | the 8 of family C (report-studio, chrome-pilot, video-studio, voice-studio, gem-scribe, voice-scribe, image-forge, pcap) |
 | A handler that reads no arguments refuses unknown names | report-studio (`get_usage`), chrome-pilot (`list_pages`), pcap (`get_usage`, `describe_runtime`) |
