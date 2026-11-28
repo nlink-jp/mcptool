@@ -74,7 +74,8 @@ The `req.Arguments` nlink-jp/mcp delivers is always a JSON object (`{}` when the
    - A name in another case is unknown: names match byte for byte.
 3. **Missing required**: a `required` name that is absent is refused, and so is one whose value is `null`.
    - `missing_argument`, message `missing required argument "<name>"`, `details.argument` the name.
-   - *(added 2026-11-28; a hole found by data-toolbox's migration; v0.1.4)* **`work_dir` is the one exception.** When the call's `_meta` carries `jp.nlink/work_dir` (a value other than `null`), an absent (or `null`) `work_dir` is not missing. This keeps organization ADR-021 §2's order (the argument → `_meta` → `work_dir_required`). `work_dir` stays required in the schema (§3, for clients that check schemas). The field is passed as its zero value, and `workdir.Resolve` reads and checks `_meta`. Without `_meta` too, it is `missing_argument`, as before.
+   - *(added 2026-11-28; a hole found by data-toolbox's migration; revised in v0.1.5)* **`work_dir` is the one exception: a call without it (or with it `null`) is not refused here.** This keeps organization ADR-021's contract: §2's order is the argument, then `_meta`, and with neither §4's `work_dir_required` (with the server's sentence). `work_dir` stays required in the schema (§3, for clients that check schemas). The field is passed as its zero value; `workdir.Resolve` reads `_meta`, and without it returns `work_dir_required`.
+     - v0.1.4 made the exception only when `_meta` carried the key, and refused a call with neither as `missing_argument` instead of `work_dir_required` (found by data-toolbox's e2e).
 4. **Types**: each name is decoded into its field with a `json.Decoder` (`DisallowUnknownFields`).
    - The type is checked by the Go type. Values are not checked against the schema (a JSON Schema validator): that is new to the copies.
    - **Nested names match byte for byte too.** encoding/json matches nested struct fields case-insensitively, so before decoding the value is walked as a JSON tree and the keys of each object that lands on a struct are matched against that type's json names.
@@ -174,7 +175,7 @@ func Sensitive(paths ...string) string              // pgwd.Sensitive: why it ma
 - pathguard's `*workdir.Error` becomes an `*mcptool.Error` with the same `Code`, `Message` and `Details`.
 - Any other error is returned as it is.
 - The nine copies' `toolErr` and `NewResolver(serverDirs…)` give way to passing `pgwd.Options`.
-- *(added 2026-11-28; v0.1.4)* A tool that requires `work_dir` still receives a work directory given only in `_meta` (§2.3 rule 3's exception): `Resolve` gets an empty argument and reads the `_meta` value.
+- *(added 2026-11-28; v0.1.5)* In a tool that requires `work_dir`, a `work_dir` left out reaches `Resolve` as an empty argument (§2.3 rule 3's exception): `Resolve` reads the `_meta` value, and without one returns `work_dir_required`.
 
 ## 4. `mcptool/serve`
 
@@ -368,7 +369,7 @@ Each test fails before the fix, shown on a real copy's defect; each survey findi
 | Work that returns nil after a cancellation | `done`; returning an error gives `cancelled` |
 | Concurrent progress reports | concurrent `report` calls pass `-race`, and `Get` returns the last value |
 | pathguard's reason dropped | `LocalPath` returns pathguard's `reason` |
-| *(v0.1.4)* a required `work_dir` given only in `_meta` is refused | a tool requiring `work_dir`, called without it and with `_meta`, runs, and `Resolve` returns the `_meta` value; without `_meta`, or with it `null`, `missing_argument`; any other required name is refused even with `_meta` |
+| *(v0.1.5)* a missing required `work_dir` is refused before `_meta` and `work_dir_required` | a tool requiring `work_dir`, called without it and with `_meta`, runs, and `Resolve` returns the `_meta` value; without `_meta`, or with it `null`, `work_dir_required` (with the server's sentence); any other required name is `missing_argument` even with `_meta` |
 
 Also:
 - `Run`'s signals (their registration through the seam) and the order after `Serve`: stop → wait → `AfterDrain(true/false)`.
