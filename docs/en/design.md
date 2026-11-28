@@ -60,7 +60,7 @@ func AddRaw(s *Server, t Tool, h func(ctx context.Context, args json.RawMessage)
      - a `json:"-"` field is not counted;
      - an untagged embedded struct has its fields promoted (the asn, cert and vpn copies dropped them); an embedded pointer to an unexported struct cannot be set (encoding/json refuses it too) and is an error.
    - Two fields with the same name are an error.
-   - These field rules also apply, at registration, to every nested struct type the arguments can hold (elements of arrays and slices, map values, pointer targets). A type that contains itself (`[]Node`) is remembered once seen, so the walk ends; one that points to itself with no struct between (`type P *P`) is an error.
+   - These field rules also apply, at registration, to every nested struct type the arguments can hold (elements of arrays and slices, map values, pointer targets). A type that contains itself (`[]Node`) is remembered once seen, so the walk ends; one that points to itself through pointers only (`type P *P`) is an error, while one that recurs through a slice, an array or a map (`type S []S`) is accepted — the data ends it. A type that decodes itself (other than `json.RawMessage` and `any`) counts as possibly holding a map.
 4. `AddNoArgs`'s schema has no `properties`, or empty ones.
 5. Tool names (characters, length, duplicates) are checked by nlink-jp/mcp's `AddTool`.
 
@@ -319,7 +319,7 @@ go run github.com/nlink-jp/mcptool/cmd/mcpsnap diff before.json after.json   # e
      - `instructions` and the whole `tools/list`, sorted by name, each schema with sorted keys on one line;
      - for each tool named with `-call`, the answers to:
        - an unknown name, `{"mcpsnap_unknown":0}`;
-       - a wrong type for each declared argument — a value of none of the declared types (`0`, `"mcpsnap"`, `false`, `[]`, `{}`, `null`, in that order; `number` covers `0`), and none when every type is declared — with every other required argument given a placeholder of the right type (`"mcpsnap"` for a string, `0` for a number, `false` for a boolean, `[]` for an array, `{}` for an object), so that a missing required argument is not refused first and the type check goes unrecorded. When `type` is an array, the first non-`null` type is used; with no `type` no placeholder can be chosen, and that argument's wrong-type call is not sent;
+       - a wrong type for each declared argument — a value of none of the declared types (`0`, `"mcpsnap"`, `false`, `[]`, `{}`, in that order; `number` covers `0`; never `null`, which an optional argument reads as absent), and none when every candidate is declared — with every other required argument given a placeholder of the right type (`"mcpsnap"` for a string, `0` for a number, `false` for a boolean, `[]` for an array, `{}` for an object), so that a missing required argument is not refused first and the type check goes unrecorded. When `type` is an array, the first non-`null` type is used; with no `type` no placeholder can be chosen, and that argument's wrong-type call is not sent;
        - `{}`, when the tool has `required`.
   3. An answer is recorded as `isError` and the error's `code` and `details` only; messages change their wording and are left out.
   4. Version and name are left out; a migration changes both.
