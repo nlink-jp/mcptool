@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-11-28
+
 ### Added
 
 - `tooltest.OpenWith`: `Open` with the client's options (`CancelNotice` for a
