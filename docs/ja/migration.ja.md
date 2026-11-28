@@ -86,9 +86,9 @@ err = serve.Run(ctx, s, serve.Options{Background: ..., AfterDrain: ...})
 - `LocalPath` と `OutboundPath` は `(reason, why)` の 2 つを返す。chrome-pilot の `details.reason` はこれを使う。いま 1 つを返している写し（video-studio・voice-studio・image-forge）は、呼ぶ側で `why` を使う。
 - `Where`・`Sensitive` は、`mcptool/workdir` のものを使う（§8。data-toolbox・pcap・gem-scribe・voice-scribe が使っている）。
 - **opencti** は、pathguard の `workdir` を直に呼んでいる。これを `mcptool/workdir` にする。`*workdir.Error` を `errors.As` で見ている 3 か所（`internal/mcp/tools.go`・`internal/app/commands.go`）は `*mcptool.Error` に直し、CLI の `file --out` の経路も試験する。
-- *（2026-11-28 足す。data-toolbox の移行で見つけた穴）* **`work_dir` を取るサーバは mcptool v0.1.4 以上を require する。** v0.1.3 までは、`work_dir` を必須にしたツールが、`_meta` だけで作業ディレクトリを渡す呼び出し（組織 ADR-021 §2。gem-agent・lagent の道）を `missing_argument` で断る（詳細設計 §2.3 の 3）。
+- *（2026-11-28 足す。data-toolbox の移行で見つけた穴）* **`work_dir` を取るサーバは mcptool v0.1.5 以上を require する。** v0.1.3 までは、`work_dir` を必須にしたツールが、`_meta` だけで作業ディレクトリを渡す呼び出し（組織 ADR-021 §2。gem-agent・lagent の道）を `missing_argument` で断る。v0.1.4 は、どちらも無い呼び出しを `work_dir_required`（§4）ではなく `missing_argument` で断る（詳細設計 §2.3 の 3）。
   - そのため、ハンドラは作業ディレクトリを **必ず `Resolve(ctx, a.WorkDir)` で得る**。`a.WorkDir` を直に使わない。`_meta` で渡されたときは、欄が空のまま届くからである。
-  - 試験: 引数に `work_dir` が無く、`_meta` に `jp.nlink/work_dir` がある呼び出しが、そのディレクトリで仕事をすることを 1 本置く。
+  - 試験: 引数に `work_dir` が無く、`_meta` に `jp.nlink/work_dir` がある呼び出しが、そのディレクトリで仕事をすること、どちらも無ければ `work_dir_required` になることを置く。
 
 ### 2.5 ジョブ
 

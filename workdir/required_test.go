@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+
+	pgwd "github.com/nlink-jp/pathguard/workdir"
 
 	"github.com/nlink-jp/mcptool"
 	"github.com/nlink-jp/mcptool/tooltest"
@@ -14,9 +17,11 @@ import (
 )
 
 // A tool that lists work_dir in required (organization ADR-021 §3) still
-// takes the work directory from _meta when the argument is left out — §2's
-// order is the argument, then _meta, then work_dir_required — and only
-// work_dir is excused that way (design §2.3 rule 3, v0.1.4).
+// takes the work directory from _meta when the argument is left out, and
+// with neither answers §4's work_dir_required with the server's sentence —
+// §2's order is the argument, then _meta, then work_dir_required. Only
+// work_dir is excused from the required check (design §2.3 rule 3, v0.1.5).
+// v0.1.4 answered missing_argument when _meta did not name it either.
 func TestARequiredWorkDirMayComeFromMeta(t *testing.T) {
 	r, home := resolver(t)
 	dir := filepath.Join(home, "work")
@@ -74,15 +79,18 @@ func TestARequiredWorkDirMayComeFromMeta(t *testing.T) {
 		name string
 		args string
 		meta map[string]any
-		arg  string
 	}{
-		{"no _meta", `{"id":"x"}`, nil, "work_dir"},
-		{"_meta null", `{"id":"x"}`, map[string]any{workdir.MetaKey: nil}, "work_dir"},
-		{"_meta of another key", `{"id":"x"}`, map[string]any{"other": dir}, "work_dir"},
-		{"another required name", `{}`, meta, "id"},
+		{"no _meta", `{"id":"x"}`, nil},
+		{"work_dir null, no _meta", `{"work_dir":null,"id":"x"}`, nil},
+		{"_meta null", `{"id":"x"}`, map[string]any{workdir.MetaKey: nil}},
+		{"_meta of another key", `{"id":"x"}`, map[string]any{"other": dir}},
 	} {
-		if _, e := call(c.args, c.meta); e == nil || e.Code != mcptool.CodeMissingArgument || e.Details["argument"] != c.arg {
-			t.Errorf("%s: %+v, want missing_argument naming %q", c.name, e, c.arg)
+		_, e := call(c.args, c.meta)
+		if e == nil || e.Code != pgwd.CodeRequired || !strings.Contains(e.Message, "Results come back as paths.") {
+			t.Errorf("%s: %+v, want %s with the server's sentence", c.name, e, pgwd.CodeRequired)
 		}
+	}
+	if _, e := call(`{}`, meta); e == nil || e.Code != mcptool.CodeMissingArgument || e.Details["argument"] != "id" {
+		t.Errorf("another required name: %+v, want missing_argument naming \"id\"", e)
 	}
 }

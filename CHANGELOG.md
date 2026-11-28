@@ -6,6 +6,18 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-11-28
+
+### Fixed
+
+- A call leaving out a required `work_dir` with no `_meta` either was
+  refused as `missing_argument`; organization ADR-021 §4 answers it
+  `work_dir_required`, with the server's sentence, which every server did
+  before its migration. Decoding no longer refuses a missing `work_dir` at
+  all: `workdir.Resolve` reads `_meta` and answers `work_dir_required` with
+  neither. v0.1.4 had excused it only when `_meta` named it. Found by
+  data-toolbox-mcp's e2e.
+
 ## [0.1.4] - 2026-11-28
 
 ### Fixed
