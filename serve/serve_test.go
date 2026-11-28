@@ -60,12 +60,18 @@ func TestRunOrderAndSignals(t *testing.T) {
 	var asked []os.Signal
 	orig := serve.NotifyContext
 	t.Cleanup(func() { serve.NotifyContext = orig })
-	serve.NotifyContext = func(ctx context.Context, sig ...os.Signal) (context.Context, context.CancelFunc) {
-		asked = sig
-		return context.WithCancel(ctx)
-	}
 	var mu sync.Mutex
 	var log []string
+	serve.NotifyContext = func(ctx context.Context, sig ...os.Signal) (context.Context, context.CancelFunc) {
+		asked = sig
+		c, cancel := context.WithCancel(ctx)
+		return c, func() {
+			mu.Lock()
+			log = append(log, "signals released")
+			mu.Unlock()
+			cancel()
+		}
+	}
 	a := &fakeBackground{name: "a", log: &log, mu: &mu, stops: true}
 	b := &fakeBackground{name: "b", log: &log, mu: &mu, stops: true}
 	drained := "not called"
@@ -91,7 +97,9 @@ func TestRunOrderAndSignals(t *testing.T) {
 	if len(asked) != 2 || asked[0] != os.Interrupt || asked[1] != syscall.SIGTERM {
 		t.Errorf("signals %v", asked)
 	}
-	if got := strings.Join(log, ","); got != "stop a,stop b,wait a,wait b,after" || drained != "drained" {
+	// The signals are released as soon as Serve returns, so a second
+	// Ctrl+C during the drain ends the process as it normally would.
+	if got := strings.Join(log, ","); !strings.HasPrefix(got, "signals released,stop a,stop b,wait a,wait b,after") || drained != "drained" {
 		t.Errorf("order %q, %s", got, drained)
 	}
 }

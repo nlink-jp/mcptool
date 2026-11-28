@@ -52,8 +52,10 @@ func Run(ctx context.Context, s *mcptool.Server, o Options) error {
 		log = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	}
 	sctx, stop := NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	err := s.Serve(sctx, in, out)
+	// Release the signals at once: a second Ctrl+C during the drain ends the
+	// process as it normally would.
+	stop()
 
 	for _, b := range o.Background {
 		b.Stop()
