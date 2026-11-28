@@ -74,6 +74,7 @@ nlink-jp/mcp から届く `req.Arguments` は、いつも JSON のオブジェ�
    - 大文字小文字の違う名前も未知である。照合はバイトの一致で行う。
 3. **必須の欠け**: `required` の名前が無ければ断る。値が `null` のときも欠けとみなす。
    - `missing_argument`、文言は `missing required argument "<名前>"`、`details.argument` は名前。
+   - *（2026-11-28 足す。data-toolbox の移行で見つけた穴。v0.1.4）* **例外は `work_dir` だけ**。その呼び出しの `_meta` に `jp.nlink/work_dir`（`null` でない値）があれば、引数に無くても（`null` でも）欠けとみなさない。組織 ADR-021 §2 の読む順（引数 → `_meta` → `work_dir_required`）を守るためである。`work_dir` はスキーマで必須のまま残す（§3、スキーマを確かめるクライアントのため）。欄はゼロのまま渡り、`workdir.Resolve` が `_meta` を読んで確かめる。`_meta` も無ければ、いまのとおり `missing_argument` である。
 4. **型**: 名前ごとに、その欄へ `json.Decoder`（`DisallowUnknownFields`）で読む。
    - 型の検査は Go の型で行う。スキーマで値を検査すること（JSON Schema の検証器）はしない。写しに無い新しい機能だからである。
    - **入れ子の名前もバイトの一致で照らす。** encoding/json は、入れ子の構造体の欄を大文字小文字を区別せずに当てる。そのため、読む前に値を JSON の木として歩き、構造体の欄に当たるオブジェクトのキーを、その型の json の名前と照らす。
@@ -173,6 +174,7 @@ func Sensitive(paths ...string) string              // pgwd.Sensitive。読み�
 - pathguard の `*workdir.Error` は、同じ `Code`・`Message`・`Details` の `*mcptool.Error` に移す。
 - ほかの error は、そのまま返す。
 - 9 本の写しの `toolErr`・`NewResolver(serverDirs…)` の形は、`pgwd.Options` を渡す形にそろえる。
+- *（2026-11-28 足す。v0.1.4）* `work_dir` を必須にしたツールでも、`_meta` だけで渡された作業ディレクトリが `Resolve` に届く（§2.3 の 3 の例外）。`Resolve` の引数は空の文字列になり、`_meta` の値が読まれる。
 
 ## 4. `mcptool/serve`
 
@@ -367,6 +369,7 @@ go run github.com/nlink-jp/mcptool/cmd/mcpsnap diff before.json after.json   # �
 | 取り消しの後に nil を返す仕事 | `done` になる。誤りを返せば `cancelled` |
 | 進み具合の並行の報告 | `report` を並行に呼んでも `-race` が通り、`Get` が最後の値を返す |
 | pathguard の理由を落とす | `LocalPath` が pathguard と同じ `reason` を返す |
+| *（v0.1.4）* 必須の `work_dir` を `_meta` だけで渡すと断られる | `work_dir` を必須にしたツールが、引数に無く `_meta` にあれば通り、`Resolve` が `_meta` の値を返す。`_meta` が無いか `null` なら `missing_argument`。`work_dir` 以外の必須の名前は、`_meta` があっても断る |
 
 このほかに確かめること:
 - `Run` の信号（差し替え口で登録を確かめる）と、`Serve` の後の順。止める → 待つ → `AfterDrain(true/false)`。
