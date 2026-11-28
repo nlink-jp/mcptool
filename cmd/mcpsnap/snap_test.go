@@ -55,7 +55,7 @@ func snapshot(t *testing.T, newServer tooltest.NewServer) *Snapshot {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	s, err := record(ctx, tooltest.Open(t, newServer), []string{"echo"})
+	s, err := record(ctx, tooltest.Open(t, newServer), []string{"echo"}, allProbes)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func snapshot(t *testing.T, newServer tooltest.NewServer) *Snapshot {
 
 func TestProbes(t *testing.T) {
 	var names []string
-	for _, p := range probes(readSchema(json.RawMessage(echoSchema))) {
+	for _, p := range probes(readSchema(json.RawMessage(echoSchema)), allProbes) {
 		names = append(names, p.name)
 		if p.name == "wrong type for n" && (p.args["n"] != "mcpsnap" || p.args["text"] != "mcpsnap") {
 			t.Errorf("wrong type for n: %v (the required text gets a placeholder)", p.args)
@@ -76,6 +76,27 @@ func TestProbes(t *testing.T) {
 	// loose declares no type: no wrong-type call for it.
 	if got := strings.Join(names, ", "); got != "unknown argument, wrong type for n, wrong type for text, no arguments" {
 		t.Errorf("probes: %s", got)
+	}
+}
+
+// Migration policy §5, §8: the default sends an unknown name and a wrong
+// type; no arguments only when named.
+func TestDefaultProbesLeaveOutNoArguments(t *testing.T) {
+	sel, err := parseProbes("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range probes(readSchema(json.RawMessage(echoSchema)), sel) {
+		if p.name == "no arguments" {
+			t.Errorf("the default sent {}")
+		}
+	}
+	if _, err := parseProbes("unknown,bogus"); err == nil {
+		t.Error("an unknown probe name was accepted")
+	}
+	sel, _ = parseProbes("empty")
+	if ps := probes(readSchema(json.RawMessage(echoSchema)), sel); len(ps) != 1 || ps[0].name != "no arguments" {
+		t.Errorf("-probes empty: %v", ps)
 	}
 }
 
@@ -139,7 +160,7 @@ func TestWrongValuesMatchNoDeclaredType(t *testing.T) {
 		"si":{"type":["string","integer"]},
 		"all":{"type":["string","number","boolean","array","object","null"]}}}`))
 	var si *probeCall
-	ps := probes(s)
+	ps := probes(s, allProbes)
 	for i := range ps {
 		if ps[i].name == "wrong type for all" {
 			t.Errorf("a call was made for an argument every type is declared for: %v", ps[i].args)
@@ -168,7 +189,7 @@ func TestCanonicalKeepsLargeIntegers(t *testing.T) {
 // it is never chosen (second pre-release pass).
 func TestNullIsNeverTheWrongValue(t *testing.T) {
 	s := readSchema(json.RawMessage(`{"type":"object","properties":{"opt":{"type":["string","integer","boolean","array","object"]}}}`))
-	for _, p := range probes(s) {
+	for _, p := range probes(s, allProbes) {
 		if p.name == "wrong type for opt" {
 			t.Errorf("sent %v", p.args)
 		}

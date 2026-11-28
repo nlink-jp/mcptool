@@ -84,7 +84,10 @@ go run github.com/nlink-jp/mcptool/cmd/mcpsnap diff before.json after.json
 ```
 
 It sends only calls a tool must refuse, and only to the tools named with
-`-call`.
+`-call`: by default an unknown argument and a wrong type; a call without
+arguments only with `-probes unknown,type,empty`. Run it by version
+(`…/cmd/mcpsnap@v0.1.2`), cut off from credentials (see
+`docs/en/migration.md` §5).
 
 ## Design
 

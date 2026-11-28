@@ -151,15 +151,45 @@ type probeCall struct {
 	args map[string]any
 }
 
-// probes are the calls a tool must refuse (design §7).
-func probes(s inputSchema) []probeCall {
-	out := []probeCall{{name: "unknown argument", args: map[string]any{"mcpsnap_unknown": 0}}}
+// probeSet names the kinds of call to send (design §7): "unknown", "type",
+// "empty".
+type probeSet map[string]bool
+
+var allProbes = probeSet{"unknown": true, "type": true, "empty": true}
+
+// parseProbes reads -probes; empty means the default, an unknown name and a
+// wrong type. A call without arguments is sent only when named: today's
+// copies check required arguments inside handlers (migration policy §5).
+func parseProbes(s string) (probeSet, error) {
+	if strings.TrimSpace(s) == "" {
+		return probeSet{"unknown": true, "type": true}, nil
+	}
+	out := probeSet{}
+	for _, p := range strings.Split(s, ",") {
+		p = strings.TrimSpace(p)
+		if !allProbes[p] {
+			return nil, fmt.Errorf("-probes: unknown probe %q (unknown, type, empty)", p)
+		}
+		out[p] = true
+	}
+	return out, nil
+}
+
+// probes are the calls a tool must refuse (design §7), of the kinds in sel.
+func probes(s inputSchema, sel probeSet) []probeCall {
+	var out []probeCall
+	if sel["unknown"] {
+		out = append(out, probeCall{name: "unknown argument", args: map[string]any{"mcpsnap_unknown": 0}})
+	}
 	names := make([]string, 0, len(s.props))
 	for n := range s.props {
 		names = append(names, n)
 	}
 	sort.Strings(names)
 	for _, n := range names {
+		if !sel["type"] {
+			break
+		}
 		if s.props[n].firstType() == "" {
 			continue // no type: any value may be valid
 		}
@@ -184,7 +214,7 @@ func probes(s inputSchema) []probeCall {
 			out = append(out, probeCall{name: "wrong type for " + n, args: args})
 		}
 	}
-	if len(s.required) > 0 {
+	if sel["empty"] && len(s.required) > 0 {
 		out = append(out, probeCall{name: "no arguments", args: map[string]any{}})
 	}
 	return out
@@ -192,7 +222,7 @@ func probes(s inputSchema) []probeCall {
 
 // record reads the server's tools and the answers of the named tools to
 // calls they must refuse.
-func record(ctx context.Context, c *client.Client, call []string) (*Snapshot, error) {
+func record(ctx context.Context, c *client.Client, call []string, sel probeSet) (*Snapshot, error) {
 	list, err := c.ListTools(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("tools/list: %w", err)
@@ -209,7 +239,7 @@ func record(ctx context.Context, c *client.Client, call []string) (*Snapshot, er
 		if !ok {
 			return nil, fmt.Errorf("-call %s: the server has no such tool", name)
 		}
-		for _, p := range probes(readSchema(raw)) {
+		for _, p := range probes(readSchema(raw), sel) {
 			r, err := c.CallTool(ctx, name, p.args, nil)
 			if err != nil {
 				return nil, fmt.Errorf("call %s (%s): %w", name, p.name, err)

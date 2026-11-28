@@ -3,12 +3,14 @@
 // must refuse — and compares two records (design §7). It is used with go run
 // to check a migration onto mcptool; it is not distributed.
 //
-//	mcpsnap record [-call t1,t2] -- <command> [args] > snap.json
+//	mcpsnap record [-call t1,t2] [-probes unknown,type,empty] -- <command> [args] > snap.json
 //	mcpsnap diff before.json after.json   # exit 1 on a difference
 //
-// It sends only calls a tool must refuse (an unknown argument, a wrong type,
-// no arguments for a tool with required ones), and only to the tools named
-// with -call: a handler that reads no arguments really runs in older code.
+// It sends only calls a tool must refuse, and only to the tools named with
+// -call: by default an unknown argument and a wrong type; no arguments for a
+// tool with required ones only with -probes …,empty (older code checks
+// required arguments inside handlers). A handler that reads no arguments
+// really runs in older code.
 package main
 
 import (
@@ -52,8 +54,14 @@ func recordCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("record", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	calls := fs.String("call", "", "comma-separated tools to send calls they must refuse")
+	probeList := fs.String("probes", "", "comma-separated kinds of call: unknown, type, empty (default unknown,type)")
 	timeout := fs.Duration("timeout", 60*time.Second, "the whole recording's deadline")
 	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	sel, err := parseProbes(*probeList)
+	if err != nil {
+		fmt.Fprintln(stderr, "mcpsnap:", err)
 		return 2
 	}
 	cmdline := fs.Args()
@@ -94,7 +102,7 @@ func recordCmd(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	defer c.Close()
-	snap, err := record(ctx, c, splitCalls(*calls))
+	snap, err := record(ctx, c, splitCalls(*calls), sel)
 	if err != nil {
 		kill()
 		fmt.Fprintln(stderr, "mcpsnap:", err)
