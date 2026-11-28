@@ -5,3 +5,34 @@ All notable changes to this project are documented here. The format follows
 to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+### Added
+
+- The nlink-jp MCP servers' tool conventions in one module (organization
+  ADR-031), on nlink-jp/mcp v0.4.0 and nlink-jp/pathguard v0.3.1:
+  - `mcptool`: `Server`; tools registered with a Go type for their arguments
+    (`Add`, `AddNoArgs`, `AddRaw`). Registration matches the hand-written
+    schema against the type (closed schema, the same names, json names,
+    embedded structs promoted, nested types checked). A call is decoded
+    before the handler runs: unknown names byte for byte (nested too) and
+    wrong types are `invalid_arguments`, a missing required argument
+    `missing_argument`, the name in `details.argument`, worded with the
+    schema's type. `Error` (`retryable` written only when true); results
+    `Text`, `Blocks`, `Image`, any other value as one JSON line with HTML
+    characters kept; `Meta`.
+  - `mcptool/workdir`: pathguard's Resolver with the call's `_meta`, its
+    refusals as `mcptool.Error`.
+  - `mcptool/serve`: `Run` (SIGINT/SIGTERM, then stopping and waiting for the
+    background work, `AfterDrain` told whether it stopped) and
+    `GuardStdout` (fd 1 kept for the stream, close-on-exec; C library writes
+    to stderr).
+  - `mcptool/job`: the `check_job` manager — FIFO runners or unbounded,
+    `MaxLive` refused at once, cancellation told apart before and while
+    running, a panic recorded as the job's failure, `Stop` settling the
+    queue.
+  - `mcptool/tooltest`: `Open`, `Call`, `ToolError`, `ProbeMatrix`,
+    `SchemaContract`.
+  - `cmd/mcpsnap`: records what a server shows its clients and compares two
+    records, to check a migration.
+- Reference manual in English and Japanese, with a test that it names every
+  exported name.
