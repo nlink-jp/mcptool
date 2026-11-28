@@ -6,6 +6,20 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `tooltest.OpenWith`: `Open` with the client's options (`CancelNotice` for a
+  test of cancellation). Found missing by asn-lookup's migration: 25 servers'
+  tests open the client with options.
+
+### Documentation
+
+- The migration policy: a handler's own argument errors are
+  `invalid_arguments`, a missing one-of argument `missing_argument` with
+  `details.one_of`; `instructions` go into `Info`; shell e2e expectations
+  change with the code; hand-written line tests are sorted into protocol
+  checks (removed) and tool checks (`tooltest.Call`).
+
 ## [0.1.2] - 2026-11-28
 
 ### Added
