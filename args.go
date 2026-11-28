@@ -141,7 +141,7 @@ func collectFields(t reflect.Type, index []int, out map[string]field) error {
 // checkNested applies the field rules to every struct type an argument can
 // hold (design §2.2, rule 3), remembering the types seen so that a type that
 // contains itself ends the walk.
-func checkNested(t reflect.Type, seen map[reflect.Type]bool) error {
+func checkNested(t reflect.Type, seen map[reflect.Type]map[string]field) error {
 	for {
 		switch t.Kind() {
 		case reflect.Pointer, reflect.Slice, reflect.Array, reflect.Map:
@@ -153,14 +153,17 @@ func checkNested(t reflect.Type, seen map[reflect.Type]bool) error {
 		}
 		break
 	}
-	if t.Kind() != reflect.Struct || opaque(t) || seen[t] {
+	if t.Kind() != reflect.Struct || opaque(t) {
 		return nil
 	}
-	seen[t] = true
+	if _, done := seen[t]; done {
+		return nil
+	}
 	fields, err := structFields(t)
 	if err != nil {
 		return err
 	}
+	seen[t] = fields
 	for _, f := range fields {
 		if err := checkNested(f.typ, seen); err != nil {
 			return err
@@ -174,6 +177,9 @@ type decoder struct {
 	schema *schema
 	typ    reflect.Type
 	fields map[string]field
+	// nested holds the field table of every struct type the arguments can
+	// hold, computed once at registration.
+	nested map[reflect.Type]map[string]field
 }
 
 func newDecoder(sch *schema, typ reflect.Type) (*decoder, error) {
@@ -194,13 +200,13 @@ func newDecoder(sch *schema, typ reflect.Type) (*decoder, error) {
 			return nil, fmt.Errorf("mcptool: property %q has no field in %s (it would be accepted and ignored)", clip(name), typ)
 		}
 	}
-	seen := map[reflect.Type]bool{typ: true}
+	seen := map[reflect.Type]map[string]field{typ: fields}
 	for _, f := range fields {
 		if err := checkNested(f.typ, seen); err != nil {
 			return nil, err
 		}
 	}
-	return &decoder{schema: sch, typ: typ, fields: fields}, nil
+	return &decoder{schema: sch, typ: typ, fields: fields, nested: seen}, nil
 }
 
 // readObject is step 1: the arguments as names and raw values.
@@ -253,7 +259,7 @@ func (d *decoder) decode(args json.RawMessage) (reflect.Value, error) {
 			continue
 		}
 		f := d.fields[name]
-		if path, ok := firstUnknown(raw, f.typ, ""); ok {
+		if path, ok := d.unknownIn(raw, f.typ); ok {
 			n := clip(name)
 			return reflect.Value{}, Errorf(CodeInvalidArguments, "argument %q: unknown field %q", n, clip(path)).With("argument", n)
 		}
@@ -281,10 +287,21 @@ func fieldValue(v reflect.Value, index []int) reflect.Value {
 	return v
 }
 
-// firstUnknown walks raw against t and returns the path of the first object
-// key that names no field of the struct it lands on, matched byte for byte
-// (design §2.3). Keys are visited in lexical order.
-func firstUnknown(raw json.RawMessage, t reflect.Type, path string) (string, bool) {
+// unknownIn parses raw once and walks it against t (design §2.3): the path
+// of the first object key that names no field of the struct it lands on,
+// matched byte for byte, keys in lexical order. One parse and one walk keep
+// the cost linear in the size of the value, however deep it nests.
+func (d *decoder) unknownIn(raw json.RawMessage, t reflect.Type) (string, bool) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var v any
+	if dec.Decode(&v) != nil {
+		return "", false // not valid JSON: the decoder reports it
+	}
+	return d.walk(v, t, "")
+}
+
+func (d *decoder) walk(v any, t reflect.Type, path string) (string, bool) {
 	for t.Kind() == reflect.Pointer && !opaque(t) {
 		t = t.Elem()
 	}
@@ -293,41 +310,38 @@ func firstUnknown(raw json.RawMessage, t reflect.Type, path string) (string, boo
 	}
 	switch t.Kind() {
 	case reflect.Struct:
-		var obj map[string]json.RawMessage
-		if json.Unmarshal(raw, &obj) != nil {
+		obj, ok := v.(map[string]any)
+		if !ok {
 			return "", false // not an object: the decoder reports the type
 		}
-		fields, err := structFields(t)
-		if err != nil {
-			return "", false // checked at registration
-		}
+		fields := d.nested[t]
 		for _, k := range sortedKeys(obj) {
 			f, ok := fields[k]
 			p := joinPath(path, k)
 			if !ok {
 				return p, true
 			}
-			if q, bad := firstUnknown(obj[k], f.typ, p); bad {
+			if q, bad := d.walk(obj[k], f.typ, p); bad {
 				return q, true
 			}
 		}
 	case reflect.Slice, reflect.Array:
-		var arr []json.RawMessage
-		if json.Unmarshal(raw, &arr) != nil {
+		arr, ok := v.([]any)
+		if !ok {
 			return "", false
 		}
 		for i, e := range arr {
-			if q, bad := firstUnknown(e, t.Elem(), joinPath(path, strconv.Itoa(i))); bad {
+			if q, bad := d.walk(e, t.Elem(), joinPath(path, strconv.Itoa(i))); bad {
 				return q, true
 			}
 		}
 	case reflect.Map:
-		var obj map[string]json.RawMessage
-		if json.Unmarshal(raw, &obj) != nil {
+		obj, ok := v.(map[string]any)
+		if !ok {
 			return "", false
 		}
 		for _, k := range sortedKeys(obj) {
-			if q, bad := firstUnknown(obj[k], t.Elem(), joinPath(path, k)); bad {
+			if q, bad := d.walk(obj[k], t.Elem(), joinPath(path, k)); bad {
 				return q, true
 			}
 		}

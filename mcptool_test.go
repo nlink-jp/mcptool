@@ -466,3 +466,37 @@ func TestClippingAndLogs(t *testing.T) {
 		t.Errorf("logs: %s", logs.String())
 	}
 }
+
+// The nested-name walk parses a value once, so its cost is linear in the
+// value however deep it nests (a recursive type at 4,000 levels). The
+// earlier walk re-parsed every subtree: quadratic in the depth.
+func TestDeepNestingIsLinear(t *testing.T) {
+	s := newServer(t)
+	if err := mcptool.Add(s, mcptool.Tool{Name: "tree", InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"root":{"type":"object"}}}`)},
+		func(ctx context.Context, a struct {
+			Root node `json:"root"`
+		}) (any, error) {
+			return "ok", nil
+		}); err != nil {
+		t.Fatal(err)
+	}
+	c := open(t, s)
+	const depth = 4000
+	var b strings.Builder
+	b.WriteString(`{"root":`)
+	for i := 0; i < depth; i++ {
+		b.WriteString(`{"name":"n","children":[`)
+	}
+	b.WriteString(`{"name":"leaf"}`)
+	for i := 0; i < depth; i++ {
+		b.WriteString(`]}`)
+	}
+	b.WriteString(`}`)
+	start := time.Now()
+	if got := text(t, call(t, c, "tree", b.String())); got != `"ok"` {
+		t.Fatalf("got %s", got)
+	}
+	if took := time.Since(start); took > 2*time.Second {
+		t.Errorf("a %d-level value took %v", depth, took)
+	}
+}
