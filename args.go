@@ -114,6 +114,11 @@ func collectFields(t reflect.Type, index []int, out map[string]field) error {
 		if f.Anonymous && tag == "" {
 			ft := f.Type
 			if ft.Kind() == reflect.Pointer {
+				if !f.IsExported() && ft.Elem().Kind() == reflect.Struct {
+					// encoding/json cannot set it either: refuse it here rather
+					// than fail at a call.
+					return fmt.Errorf("mcptool: %s embeds a pointer to the unexported struct %s, which cannot be set", t, ft.Elem())
+				}
 				ft = ft.Elem()
 			}
 			if ft.Kind() == reflect.Struct && !opaque(ft) {
@@ -142,12 +147,17 @@ func collectFields(t reflect.Type, index []int, out map[string]field) error {
 // hold (design §2.2, rule 3), remembering the types seen so that a type that
 // contains itself ends the walk.
 func checkNested(t reflect.Type, seen map[reflect.Type]map[string]field) error {
+	chain := map[reflect.Type]bool{}
 	for {
 		switch t.Kind() {
 		case reflect.Pointer, reflect.Slice, reflect.Array, reflect.Map:
 			if opaque(t) {
 				return nil
 			}
+			if chain[t] {
+				return fmt.Errorf("mcptool: the type %s refers to itself with no struct between", t)
+			}
+			chain[t] = true
 			t = t.Elem()
 			continue
 		}
@@ -172,6 +182,31 @@ func checkNested(t reflect.Type, seen map[reflect.Type]map[string]field) error {
 	return nil
 }
 
+// containsMap reports whether a value of t can hold a map whose keys are the
+// caller's free text (design §1: such keys never go into a message).
+func containsMap(t reflect.Type, seen map[reflect.Type]bool) bool {
+	for {
+		if opaque(t) || seen[t] {
+			return false
+		}
+		seen[t] = true
+		switch t.Kind() {
+		case reflect.Map:
+			return true
+		case reflect.Pointer, reflect.Slice, reflect.Array:
+			t = t.Elem()
+			continue
+		case reflect.Struct:
+			for i := 0; i < t.NumField(); i++ {
+				if containsMap(t.Field(i).Type, seen) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+}
+
 // decoder reads one tool's arguments into A (design §2.3).
 type decoder struct {
 	schema *schema
@@ -180,6 +215,9 @@ type decoder struct {
 	// nested holds the field table of every struct type the arguments can
 	// hold, computed once at registration.
 	nested map[reflect.Type]map[string]field
+	// hasMap names the arguments whose values can hold a map: a nested type
+	// error's path could carry the caller's keys, so it is left out.
+	hasMap map[string]bool
 }
 
 func newDecoder(sch *schema, typ reflect.Type) (*decoder, error) {
@@ -206,7 +244,11 @@ func newDecoder(sch *schema, typ reflect.Type) (*decoder, error) {
 			return nil, err
 		}
 	}
-	return &decoder{schema: sch, typ: typ, fields: fields, nested: seen}, nil
+	hasMap := map[string]bool{}
+	for name, f := range fields {
+		hasMap[name] = containsMap(f.typ, map[reflect.Type]bool{})
+	}
+	return &decoder{schema: sch, typ: typ, fields: fields, nested: seen, hasMap: hasMap}, nil
 }
 
 // readObject is step 1: the arguments as names and raw values.
@@ -267,7 +309,7 @@ func (d *decoder) decode(args json.RawMessage) (reflect.Value, error) {
 		dec := json.NewDecoder(bytes.NewReader(raw))
 		dec.DisallowUnknownFields()
 		if err := dec.Decode(dst.Addr().Interface()); err != nil {
-			return reflect.Value{}, typeError(name, d.schema.props[name], err)
+			return reflect.Value{}, typeError(name, d.schema.props[name], d.hasMap[name], err)
 		}
 	}
 	return v, nil
@@ -290,7 +332,9 @@ func fieldValue(v reflect.Value, index []int) reflect.Value {
 // unknownIn parses raw once and walks it against t (design §2.3): the path
 // of the first object key that names no field of the struct it lands on,
 // matched byte for byte, keys in lexical order. One parse and one walk keep
-// the cost linear in the size of the value, however deep it nests.
+// the cost linear in the size of the value, however deep it nests; the path
+// is built only on the way back from a mismatch. A map's keys are the
+// caller's free text and appear as "*" (design §1).
 func (d *decoder) unknownIn(raw json.RawMessage, t reflect.Type) (string, bool) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
@@ -298,71 +342,75 @@ func (d *decoder) unknownIn(raw json.RawMessage, t reflect.Type) (string, bool) 
 	if dec.Decode(&v) != nil {
 		return "", false // not valid JSON: the decoder reports it
 	}
-	return d.walk(v, t, "")
+	rev, bad := d.walk(v, t)
+	if !bad {
+		return "", false
+	}
+	for i, j := 0, len(rev)-1; i < j; i, j = i+1, j-1 {
+		rev[i], rev[j] = rev[j], rev[i]
+	}
+	return strings.Join(rev, "."), true
 }
 
-func (d *decoder) walk(v any, t reflect.Type, path string) (string, bool) {
+// walk returns the failing path's segments, innermost first.
+func (d *decoder) walk(v any, t reflect.Type) ([]string, bool) {
 	for t.Kind() == reflect.Pointer && !opaque(t) {
 		t = t.Elem()
 	}
 	if opaque(t) {
-		return "", false
+		return nil, false
 	}
 	switch t.Kind() {
 	case reflect.Struct:
 		obj, ok := v.(map[string]any)
 		if !ok {
-			return "", false // not an object: the decoder reports the type
+			return nil, false // not an object: the decoder reports the type
 		}
 		fields := d.nested[t]
 		for _, k := range sortedKeys(obj) {
 			f, ok := fields[k]
-			p := joinPath(path, k)
 			if !ok {
-				return p, true
+				return []string{k}, true
 			}
-			if q, bad := d.walk(obj[k], f.typ, p); bad {
-				return q, true
+			if q, bad := d.walk(obj[k], f.typ); bad {
+				return append(q, k), true
 			}
 		}
 	case reflect.Slice, reflect.Array:
 		arr, ok := v.([]any)
 		if !ok {
-			return "", false
+			return nil, false
 		}
 		for i, e := range arr {
-			if q, bad := d.walk(e, t.Elem(), joinPath(path, strconv.Itoa(i))); bad {
-				return q, true
+			if q, bad := d.walk(e, t.Elem()); bad {
+				return append(q, strconv.Itoa(i)), true
 			}
 		}
 	case reflect.Map:
 		obj, ok := v.(map[string]any)
 		if !ok {
-			return "", false
+			return nil, false
 		}
 		for _, k := range sortedKeys(obj) {
-			if q, bad := d.walk(obj[k], t.Elem(), joinPath(path, k)); bad {
-				return q, true
+			if q, bad := d.walk(obj[k], t.Elem()); bad {
+				return append(q, "*"), true
 			}
 		}
 	}
-	return "", false
-}
-
-func joinPath(path, key string) string {
-	if path == "" {
-		return key
-	}
-	return path + "." + key
+	return nil, false
 }
 
 // typeError words a decoding error without Go type names (design §2.3).
-func typeError(name string, types []string, err error) *Error {
+func typeError(name string, types []string, hasMap bool, err error) *Error {
 	n := clip(name)
 	var te *json.UnmarshalTypeError
 	if errors.As(err, &te) {
-		if te.Field == "" {
+		switch {
+		case te.Field == "":
 			return Errorf(CodeInvalidArguments, "argument %q must be %s", n, schemaWords(types)).With("argument", n)
+		case hasMap:
+			// The path could carry the caller's map keys (design §1).
+			return Errorf(CodeInvalidArguments, "argument %q: a nested value must be %s", n, kindWords(te.Type)).With("argument", n)
 		}
 		return Errorf(CodeInvalidArguments, "argument %q: %s must be %s", n, clip(te.Field), kindWords(te.Type)).With("argument", n)
 	}

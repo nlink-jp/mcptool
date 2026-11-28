@@ -135,7 +135,7 @@ func TestNamesMatchByteForByte(t *testing.T) {
 	cases := []struct{ args, argument, has string }{
 		{`{"Text":"x"}`, "Text", `unknown argument "Text"`},
 		{`{"text":"x","items":[{"label":"a"},{"Label":"b"}]}`, "items", `unknown field "1.Label"`},
-		{`{"text":"x","by_name":{"k":{"Count":1}}}`, "by_name", `unknown field "k.Count"`},
+		{`{"text":"x","by_name":{"k":{"Count":1}}}`, "by_name", `unknown field "*.Count"`},
 		{`{"text":"x","items":[{"label":"a","extra":1}]}`, "items", `unknown field "0.extra"`},
 	}
 	for _, tc := range cases {
@@ -498,5 +498,81 @@ func TestDeepNestingIsLinear(t *testing.T) {
 	}
 	if took := time.Since(start); took > 2*time.Second {
 		t.Errorf("a %d-level value took %v", depth, took)
+	}
+}
+
+type hiddenInner struct {
+	P string `json:"p"`
+}
+
+// Pre-release pass: an embedded pointer to an unexported struct cannot be set
+// (encoding/json refuses it too); registration refuses it instead of the
+// call panicking.
+func TestEmbeddedPointerToUnexportedStructIsRefused(t *testing.T) {
+	type outer struct {
+		*hiddenInner
+		Q string `json:"q"`
+	}
+	s := newServer(t)
+	err := mcptool.Add(s, mcptool.Tool{Name: "x", InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"p":{"type":"string"},"q":{"type":"string"}}}`)},
+		func(ctx context.Context, a outer) (any, error) { return nil, nil })
+	if err == nil {
+		t.Fatal("registered a type whose embedded pointer cannot be set")
+	}
+}
+
+// Pre-release pass: a typed nil *Error is answered as internal_error, not a
+// protocol error.
+func TestTypedNilErrorIsInternal(t *testing.T) {
+	s := newServer(t)
+	type none struct{}
+	if err := mcptool.Add(s, mcptool.Tool{Name: "n", InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false}`)},
+		func(ctx context.Context, a none) (any, error) {
+			var e *mcptool.Error
+			return nil, e
+		}); err != nil {
+		t.Fatal(err)
+	}
+	if e := toolError(t, call(t, open(t, s), "n", `{}`)); e.Code != mcptool.CodeInternal {
+		t.Errorf("%+v", e)
+	}
+}
+
+// Design §1: only argument names go into messages; a map key is the caller's
+// free text, so it is not echoed.
+func TestMapKeysAreNotEchoed(t *testing.T) {
+	c := echoServer(t)
+	for _, args := range []string{
+		`{"text":"x","by_name":{"SECRETKEY":{"Label":"x"}}}`,
+		`{"text":"x","by_name":{"SECRETKEY":{"count":"x"}}}`,
+	} {
+		e := toolError(t, call(t, c, "echo", args))
+		if strings.Contains(e.Message, "SECRETKEY") || e.Code != mcptool.CodeInvalidArguments || e.Details["argument"] != "by_name" {
+			t.Errorf("%s: %+v", args, e)
+		}
+	}
+}
+
+type selfPointer *selfPointer
+
+// A type that points to itself through pointers would make the walk endless;
+// registration refuses it.
+func TestSelfPointingTypeIsRefused(t *testing.T) {
+	type args struct {
+		P selfPointer `json:"p"`
+	}
+	done := make(chan error, 1)
+	go func() {
+		s := newServer(t)
+		done <- mcptool.Add(s, mcptool.Tool{Name: "x", InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"p":{}}}`)},
+			func(ctx context.Context, a args) (any, error) { return nil, nil })
+	}()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Error("registered a self-pointing type")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("registration did not end")
 	}
 }

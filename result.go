@@ -50,7 +50,7 @@ func toResult(out any, err error) *server.Result {
 func errorResult(err error) *server.Result {
 	e, ok := asError(err)
 	if !ok {
-		e = NewError(CodeInternal, err.Error())
+		e = NewError(CodeInternal, errorText(err))
 	}
 	body, mErr := jsonw.Marshal(e)
 	if mErr != nil {
@@ -70,4 +70,15 @@ func blocksResult(blocks []Block, isError bool) *server.Result {
 		r.Content = append(r.Content, raw)
 	}
 	return r
+}
+
+// errorText is err.Error(), or a fixed sentence when the error is a typed nil
+// whose Error method cannot run (a nil *Error, say).
+func errorText(err error) (s string) {
+	defer func() {
+		if recover() != nil {
+			s = "the tool returned a nil error"
+		}
+	}()
+	return err.Error()
 }
