@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-11-28
+
 ### Fixed
 
 - A tool that lists `work_dir` in `required` (organization ADR-021 §3) refused
@@ -16,6 +18,12 @@ to [Semantic Versioning](https://semver.org/).
   value other than `null`; the field reaches the handler empty and
   `workdir.Resolve` reads `_meta`. Found by data-toolbox-mcp's migration
   (design §2.3 rule 3).
+
+### Documentation
+
+- The migration policy §2.4: a server taking `work_dir` requires v0.1.4, gets
+  the directory only through `Resolve(ctx, a.WorkDir)`, and tests a call that
+  names it in `_meta` alone.
 
 ## [0.1.3] - 2026-11-28
 

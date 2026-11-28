@@ -86,6 +86,9 @@ The logger stays the repository's own (`internal/logging` and the like).
 - `LocalPath` and `OutboundPath` return `(reason, why)`; chrome-pilot's `details.reason` uses the first. The copies that return one value today (video-studio, voice-studio, image-forge) use `why` at the call site.
 - `Where` and `Sensitive` come from `mcptool/workdir` (§8; data-toolbox, pcap, gem-scribe and voice-scribe use them).
 - **opencti** calls pathguard's `workdir` directly and moves to `mcptool/workdir`. Its three `errors.As` checks for `*workdir.Error` (`internal/mcp/tools.go`, `internal/app/commands.go`) become `*mcptool.Error`, and the CLI's `file --out` path gets a test.
+- *(added 2026-11-28; a hole found by data-toolbox's migration)* **A server that takes `work_dir` requires mcptool v0.1.4 or later.** Up to v0.1.3, a tool requiring `work_dir` refuses a call that names the work directory only in `_meta` (organization ADR-021 §2, the gem-agent and lagent channel) as `missing_argument` (detailed design §2.3 rule 3):
+  - so a handler **always gets the work directory from `Resolve(ctx, a.WorkDir)`**, never from `a.WorkDir` directly: given in `_meta`, the field arrives empty;
+  - a test: a call without the `work_dir` argument and with `jp.nlink/work_dir` in `_meta` does its work in that directory.
 
 ### 2.5 Jobs
 
