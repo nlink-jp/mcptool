@@ -101,6 +101,11 @@ The logger stays the repository's own (`internal/logging` and the like).
   - progress shapes, times and fields such as `tool` stay as they are;
   - only the state spellings become `queued`, `running`, `done`, `failed`, `cancelled` (RFP §3).
 - The "not found" message is rewritten in each repository's words; gem-scribe's and voice-scribe's copy slip ("re-submit generate") is fixed.
+- *(added 2026-11-29; holes found by gem-scribe's migration)* What the removed copies' tests pinned and mcptool cannot test stays tested in each repository:
+  - `check_job`'s answer, compared whole for each state (the progress, `done`'s `fraction`, the times, the failure's and the cancellation's code and sentence, the "not found" sentence);
+  - the job scheduling chosen (`Runners` and the like), by the concurrency and the order;
+  - the `work_dir_required` sentence through the wired resolver, word for word, and the cleanup bound's value (`DrainTimeout`);
+  - `serve.GuardStdout` returns the bare errno on failure, so the caller says what failed (keeping today's copy's words).
 
 ## 3. What clients will see change
 

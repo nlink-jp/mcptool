@@ -101,6 +101,11 @@ err = serve.Run(ctx, s, serve.Options{Background: ..., AfterDrain: ...})
   - 進み具合の形・時刻・`tool` などの欄は、いまのまま。
   - 状態の綴りだけは、`queued`・`running`・`done`・`failed`・`cancelled` にそろえる（RFP §3）。
 - 「見つからない」の文言は、各リポの言葉で書き直す。gem-scribe と voice-scribe の写し間違い（「generate を出し直す」）を直す。
+- *（2026-11-29 足す。gem-scribe の移行で見つけた穴）* 消す写しの試験が押さえていたことのうち、mcptool では試験できないものを、各リポで試験に残す。
+  - `check_job` の答えを状態ごとに丸ごと比べる（進み具合、`done` の `fraction`、時刻、失敗と取り消しのコードと文、「見つからない」の文）。
+  - ジョブの並びの選び方（`Runners` など）を、並行の上限と順で確かめる。
+  - 配線したリゾルバで、`work_dir_required` の文を一字一句比べる。後片づけの上限（`DrainTimeout`）の値を確かめる。
+  - `serve.GuardStdout` の失敗は errno だけを返すので、呼ぶ側で何が失敗したかを前に付ける（いまの写しの文を残す）。
 
 ## 3. 外から見える変化
 
