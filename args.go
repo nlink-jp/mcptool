@@ -148,22 +148,29 @@ func collectFields(t reflect.Type, index []int, out map[string]field) error {
 // hold (design §2.2, rule 3), remembering the types seen so that a type that
 // contains itself ends the walk.
 func checkNested(t reflect.Type, seen map[reflect.Type]map[string]field) error {
-	chain := map[reflect.Type]bool{}
-	container := false // a slice, an array or a map on the way: the data ends the recursion
+	// The types met so far, in order. A cycle is accepted only when the
+	// cycle itself passes through a slice, an array or a map ([]S, map[string]M:
+	// the data ends it); a cycle of pointers alone never ends, wherever it
+	// starts ([]P with type P *P included).
+	var chain []reflect.Type
 	for {
 		switch t.Kind() {
 		case reflect.Pointer, reflect.Slice, reflect.Array, reflect.Map:
 			if opaque(t) {
 				return nil
 			}
-			if chain[t] {
-				if container {
-					return nil // []S or map[string]M: encoding/json reads it
+			for i, seenT := range chain {
+				if seenT != t {
+					continue
+				}
+				for _, c := range chain[i:] {
+					if c.Kind() != reflect.Pointer {
+						return nil
+					}
 				}
 				return fmt.Errorf("mcptool: the type %s points to itself with no struct between", t)
 			}
-			chain[t] = true
-			container = container || t.Kind() != reflect.Pointer
+			chain = append(chain, t)
 			t = t.Elem()
 			continue
 		}
@@ -365,7 +372,7 @@ func (d *decoder) unknownIn(raw json.RawMessage, t reflect.Type) (string, bool) 
 
 // walk returns the failing path's segments, innermost first.
 func (d *decoder) walk(v any, t reflect.Type) ([]string, bool) {
-	for t.Kind() == reflect.Pointer && !opaque(t) {
+	for t.Kind() == reflect.Pointer && !opaque(t) && t.Elem() != t {
 		t = t.Elem()
 	}
 	if opaque(t) {

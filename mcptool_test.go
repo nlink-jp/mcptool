@@ -617,3 +617,26 @@ func TestRecursionThroughContainersRegisters(t *testing.T) {
 		t.Errorf("got %s", got)
 	}
 }
+
+// Automated security review: a pointer-only cycle behind a container
+// ([]selfPointer) passed the check because a container came earlier in the
+// chain, and the walk would loop forever on it.
+func TestPointerCycleBehindAContainerIsRefused(t *testing.T) {
+	type args struct {
+		L []selfPointer `json:"l"`
+	}
+	done := make(chan error, 1)
+	go func() {
+		s := newServer(t)
+		done <- mcptool.Add(s, mcptool.Tool{Name: "x", InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"l":{}}}`)},
+			func(ctx context.Context, a args) (any, error) { return nil, nil })
+	}()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Error("registered a pointer-only cycle behind a slice")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("registration did not end")
+	}
+}
