@@ -81,6 +81,7 @@ nlink-jp/mcp から届く `req.Arguments` は、いつも JSON のオブジェ�
      - マップのキーそのものは自由な名前なので照らさない。
      - 次の型で照らすのを止め、そこから下はその型に任せる: `json.Unmarshaler` または `encoding.TextUnmarshaler` を実装する型（そのポインタを含む。`json.RawMessage` はここに入る）、`interface{}`（`any`）の欄。
      - 違えば `invalid_arguments`、文言は `argument "<名前>": unknown field "<道>"`。
+   - 道は、名前と配列の添字を `.` でつないだもの（`items.1.label`）。型の誤りの道は encoding/json が出す形をそのまま使うので、ツールチェーンによって添字が入らないことがある（jsonv2 で組まれた Go 1.27 の既定では入る）。
    - 入れ子の深さは encoding/json の上限（10000）に任せる。1 行の上限は nlink-jp/mcp の 16 MiB である。
    - 任意の引数の値が `null` なら、読まずに欄をゼロのままにする。
    - 誤りは、`invalid_arguments`、`details.argument` に名前を入れる。文言は次の形にする。
@@ -132,7 +133,7 @@ func (e *Error) AsRetryable() *Error
 
 ### 2.5 結果
 
-ハンドラが返した値の扱い:
+ハンドラが返した値の扱い。`Text`・`Blocks`・`Image` は、block の並びを持つ型 `Content` を返す。
 
 | 返した値 | 結果 |
 |---|---|

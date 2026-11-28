@@ -81,6 +81,7 @@ The `req.Arguments` nlink-jp/mcp delivers is always a JSON object (`{}` when the
      - Map keys are free names and are not matched.
      - The walk stops, leaving what lies below to the type, at: a type implementing `json.Unmarshaler` or `encoding.TextUnmarshaler` (or whose pointer does; `json.RawMessage` is one), and an `interface{}` (`any`) field.
      - A mismatch is `invalid_arguments`, message `argument "<name>": unknown field "<path>"`.
+   - A path joins names and array indices with `.` (`items.1.label`). A type error's path is the one encoding/json gives, so depending on the toolchain it may lack indices (Go 1.27's default, built on jsonv2, includes them).
    - Depth is left to encoding/json's limit (10000); a line is bounded by nlink-jp/mcp's 16 MiB.
    - An optional argument whose value is `null` is not decoded; its field stays zero.
    - Errors are `invalid_arguments` with the name in `details.argument`, worded:
@@ -131,6 +132,8 @@ When a handler returns an error:
 - any other error becomes `{"code":"internal_error","message":<err.Error()>}`.
 
 ### 2.5 Results
+
+`Text`, `Blocks` and `Image` return `Content`, a type holding the blocks.
 
 | The handler returns | Result |
 |---|---|
