@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -638,5 +639,54 @@ func TestPointerCycleBehindAContainerIsRefused(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("registration did not end")
+	}
+}
+
+// The defaults the servers rely on (design §2.1): one call at a time, and
+// calls sent side by side wait in the queue rather than being refused as busy
+// — 40 at once, more than the protocol module's own default of 16.
+func TestTheDefaultsRunOneCallAtATimeAndQueueTheRest(t *testing.T) {
+	s := newServer(t)
+	var mu sync.Mutex
+	running, most := 0, 0
+	if err := mcptool.AddNoArgs(s, mcptool.Tool{Name: "slow", InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false}`)},
+		func(context.Context) (any, error) {
+			mu.Lock()
+			running++
+			most = max(most, running)
+			mu.Unlock()
+			time.Sleep(5 * time.Millisecond)
+			mu.Lock()
+			running--
+			mu.Unlock()
+			return "ok", nil
+		}); err != nil {
+		t.Fatal(err)
+	}
+	c := open(t, s)
+	var wg sync.WaitGroup
+	errs := make(chan error, 40)
+	for i := 0; i < 40; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			r, err := c.CallTool(ctx, "slow", nil, nil)
+			if err == nil && r.IsError {
+				err = fmt.Errorf("tool error %s", r.Content)
+			}
+			errs <- err
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Errorf("a call sent side by side failed: %v", err)
+		}
+	}
+	if most != 1 {
+		t.Errorf("%d calls ran at once, want 1", most)
 	}
 }

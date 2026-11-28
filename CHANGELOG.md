@@ -18,6 +18,12 @@ to [Semantic Versioning](https://semver.org/).
   neither. v0.1.4 had excused it only when `_meta` named it. Found by
   data-toolbox-mcp's e2e.
 
+### Tests
+
+- The defaults the servers rely on — one call at a time, calls sent side by
+  side waiting rather than refused — are pinned (40 at once). Found missing by
+  data-toolbox-mcp's pre-release review.
+
 ## [0.1.4] - 2026-11-28
 
 ### Fixed
