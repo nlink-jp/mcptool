@@ -176,6 +176,7 @@ func Sensitive(paths ...string) string              // pgwd.Sensitive。読み�
 - ほかの error は、そのまま返す。
 - 9 本の写しの `toolErr`・`NewResolver(serverDirs…)` の形は、`pgwd.Options` を渡す形にそろえる。
 - *（2026-11-28 足す。v0.1.5）* `work_dir` を必須にしたツールでも、引数に無い `work_dir` は `Resolve` に空の文字列で届く（§2.3 の 3 の例外）。`Resolve` は `_meta` の値を読み、それも無ければ `work_dir_required` を返す。
+  - **そのため、`work_dir` を取るハンドラは、作業ディレクトリを必ず `Resolve(ctx, a.WorkDir)` で得る。** 欄を直に使えば、空のまま（サーバのカレントディレクトリを起点に）動きうる。mcptool はこれを見張れない（ツールを呼ばずには分からず、汎用の試験がツールを呼べば仕事を始めうる）。各サーバが、`work_dir` も `_meta` も無い呼び出しが `work_dir_required` になることを、ツールごとに試験する（移行の方針 §2.4）。
 
 ## 4. `mcptool/serve`
 

@@ -31,7 +31,7 @@ err = serve.Run(context.Background(), s, serve.Options{})
 ```
 
 - **スキーマと Go の型は一致させる。** 登録は、次のものを断る。閉じていないスキーマ（`additionalProperties: false` が無い）、欄の無い property、property の無い欄、json の名前の無い欄。
-- **引数はハンドラの前に読む。** 名前はバイトで一致させる（入れ子も）。未知の名前と型の誤りは `invalid_arguments`、必須の欠けは `missing_argument` で、`details.argument` に名前を入れる。文言は引数の名前とスキーマの型で言い、Go の型は出さない。必須の `work_dir` が無くても、ここでは断らない。`workdir.Resolve` が呼び出しの `_meta`（`jp.nlink/work_dir`）から読み、どちらも無ければ `work_dir_required` を返す（組織 ADR-021 §2・§4）。
+- **引数はハンドラの前に読む。** 名前はバイトで一致させる（入れ子も）。未知の名前と型の誤りは `invalid_arguments`、必須の欠けは `missing_argument` で、`details.argument` に名前を入れる。文言は引数の名前とスキーマの型で言い、Go の型は出さない。必須の `work_dir` が無くても、ここでは断らない。`workdir.Resolve` が呼び出しの `_meta`（`jp.nlink/work_dir`）から読み、どちらも無ければ `work_dir_required` を返す（組織 ADR-021 §2・§4）。そのため、`work_dir` を取るハンドラは、作業ディレクトリを `Resolve(ctx, a.WorkDir)` だけから得る。欄を直に使わない。
 - **結果。** 値は JSON の text block 1 つ（1 行、HTML の文字はそのまま）。`Text`・`Blocks`・`Image` はそのまま返す。`*mcptool.Error` は構造化されたツールのエラー `{code, message, details[, retryable]}` になり、ほかの error は `internal_error` になる。
 
 ## 長い仕事

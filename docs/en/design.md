@@ -176,6 +176,7 @@ func Sensitive(paths ...string) string              // pgwd.Sensitive: why it ma
 - Any other error is returned as it is.
 - The nine copies' `toolErr` and `NewResolver(serverDirs…)` give way to passing `pgwd.Options`.
 - *(added 2026-11-28; v0.1.5)* In a tool that requires `work_dir`, a `work_dir` left out reaches `Resolve` as an empty argument (§2.3 rule 3's exception): `Resolve` reads the `_meta` value, and without one returns `work_dir_required`.
+  - **So a handler taking `work_dir` always gets the work directory from `Resolve(ctx, a.WorkDir)`.** Used directly, the field may be empty and the tool run from the server's current directory. mcptool cannot watch for this (it would have to call the tool, and a generic test calling tools could start their work); each server tests, tool by tool, that a call with neither `work_dir` nor `_meta` is `work_dir_required` (migration policy §2.4).
 
 ## 4. `mcptool/serve`
 

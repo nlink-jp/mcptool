@@ -42,7 +42,9 @@ err = serve.Run(context.Background(), s, serve.Options{})
   the name in `details.argument`; messages name the argument and the schema's
   type, never a Go type. A required `work_dir` left out is never refused here:
   `workdir.Resolve` reads it from the call's `_meta` (`jp.nlink/work_dir`), and
-  answers `work_dir_required` with neither (organization ADR-021 §2, §4).
+  answers `work_dir_required` with neither (organization ADR-021 §2, §4). So a
+  handler taking `work_dir` gets the directory only from
+  `Resolve(ctx, a.WorkDir)`, never from the field itself.
 - **Results.** A value becomes one JSON text block (one line, HTML characters
   kept); `Text`, `Blocks` and `Image` go out as given. An `*mcptool.Error` is
   the structured tool error `{code, message, details[, retryable]}`; any other
