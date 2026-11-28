@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	pgwd "github.com/nlink-jp/pathguard/workdir"
 )
 
 // schema is what registration reads from a tool's input schema (design §2.2).
@@ -294,8 +296,21 @@ func unknownArgument(name string) *Error {
 
 func isNull(raw json.RawMessage) bool { return string(bytes.TrimSpace(raw)) == "null" }
 
-// decode runs steps 1 to 4 and returns a pointer to the decoded A.
-func (d *decoder) decode(args json.RawMessage) (reflect.Value, error) {
+// metaNamesWorkDir reports whether _meta carries the work directory: the key
+// present with a value other than null. Whether the value is a usable
+// directory is workdir.Resolve's to say.
+func metaNamesWorkDir(meta map[string]json.RawMessage) bool {
+	raw, ok := meta[pgwd.MetaKey]
+	return ok && !isNull(raw)
+}
+
+// workDirArg is the one required name a call may leave out when its _meta
+// names the work directory (design §2.3 rule 3; organization ADR-021 §2).
+const workDirArg = "work_dir"
+
+// decode runs steps 1 to 4 and returns a pointer to the decoded A. meta is
+// the call's _meta.
+func (d *decoder) decode(args json.RawMessage, meta map[string]json.RawMessage) (reflect.Value, error) {
 	m, err := readObject(args)
 	if err != nil {
 		return reflect.Value{}, err
@@ -308,6 +323,9 @@ func (d *decoder) decode(args json.RawMessage) (reflect.Value, error) {
 	}
 	for _, name := range d.schema.required { // 3: missing required (absent or null)
 		if raw, ok := m[name]; !ok || isNull(raw) {
+			if name == workDirArg && metaNamesWorkDir(meta) {
+				continue // workdir.Resolve reads it from _meta
+			}
 			n := clip(name)
 			return reflect.Value{}, Errorf(CodeMissingArgument, "missing required argument %q", n).With("argument", n)
 		}

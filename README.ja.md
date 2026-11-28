@@ -31,7 +31,7 @@ err = serve.Run(context.Background(), s, serve.Options{})
 ```
 
 - **スキーマと Go の型は一致させる。** 登録は、次のものを断る。閉じていないスキーマ（`additionalProperties: false` が無い）、欄の無い property、property の無い欄、json の名前の無い欄。
-- **引数はハンドラの前に読む。** 名前はバイトで一致させる（入れ子も）。未知の名前と型の誤りは `invalid_arguments`、必須の欠けは `missing_argument` で、`details.argument` に名前を入れる。文言は引数の名前とスキーマの型で言い、Go の型は出さない。
+- **引数はハンドラの前に読む。** 名前はバイトで一致させる（入れ子も）。未知の名前と型の誤りは `invalid_arguments`、必須の欠けは `missing_argument` で、`details.argument` に名前を入れる。文言は引数の名前とスキーマの型で言い、Go の型は出さない。必須の `work_dir` は、呼び出しの `_meta` が作業ディレクトリ（`jp.nlink/work_dir`）を持っていれば、引数に無くても欠けとみなさない（組織 ADR-021 §2）。`workdir.Resolve` がそこから読む。
 - **結果。** 値は JSON の text block 1 つ（1 行、HTML の文字はそのまま）。`Text`・`Blocks`・`Image` はそのまま返す。`*mcptool.Error` は構造化されたツールのエラー `{code, message, details[, retryable]}` になり、ほかの error は `internal_error` になる。
 
 ## 長い仕事

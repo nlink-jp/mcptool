@@ -6,6 +6,17 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A tool that lists `work_dir` in `required` (organization ADR-021 §3) refused
+  a call that left it out and named the work directory in `_meta`
+  (`jp.nlink/work_dir`) as `missing_argument` — ADR-021 §2's second channel,
+  the one gem-agent and lagent use. `work_dir` is now the one required name a
+  call may leave out (or send `null`) when `_meta` carries the key with a
+  value other than `null`; the field reaches the handler empty and
+  `workdir.Resolve` reads `_meta`. Found by data-toolbox-mcp's migration
+  (design §2.3 rule 3).
+
 ## [0.1.3] - 2026-11-28
 
 ### Added

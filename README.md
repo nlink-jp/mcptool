@@ -40,7 +40,9 @@ err = serve.Run(context.Background(), s, serve.Options{})
   byte (nested ones too). An unknown name or a wrong type is
   `invalid_arguments`, a missing required argument `missing_argument`, with
   the name in `details.argument`; messages name the argument and the schema's
-  type, never a Go type.
+  type, never a Go type. A required `work_dir` left out is not missing when the
+  call's `_meta` names the work directory (`jp.nlink/work_dir`, organization
+  ADR-021 §2); `workdir.Resolve` reads it there.
 - **Results.** A value becomes one JSON text block (one line, HTML characters
   kept); `Text`, `Blocks` and `Image` go out as given. An `*mcptool.Error` is
   the structured tool error `{code, message, details[, retryable]}`; any other

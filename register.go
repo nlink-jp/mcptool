@@ -20,7 +20,7 @@ func Add[A any](s *Server, t Tool, h func(ctx context.Context, args A) (any, err
 		return err
 	}
 	return s.register(t, func(ctx context.Context, raw json.RawMessage) (any, error) {
-		v, err := dec.decode(raw)
+		v, err := dec.decode(raw, Meta(ctx))
 		if err != nil {
 			return nil, err
 		}
