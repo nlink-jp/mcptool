@@ -690,3 +690,51 @@ func TestTheDefaultsRunOneCallAtATimeAndQueueTheRest(t *testing.T) {
 		t.Errorf("%d calls ran at once, want 1", most)
 	}
 }
+
+// Annotations reach tools/list as registered, a tool without them has none,
+// and annotations that are not an object are a registration error.
+func TestAnnotationsPassThrough(t *testing.T) {
+	s := newServer(t)
+	noop := func(context.Context) (any, error) { return mcptool.Text("ok"), nil }
+	schema := json.RawMessage(`{"type":"object","additionalProperties":false}`)
+	ann := json.RawMessage(`{"readOnlyHint":true,"openWorldHint":true,"title":"<Fetch & read>"}`)
+	if err := mcptool.AddNoArgs(s, mcptool.Tool{Name: "with", Description: "d", InputSchema: schema, Annotations: ann}, noop); err != nil {
+		t.Fatal(err)
+	}
+	if err := mcptool.AddNoArgs(s, mcptool.Tool{Name: "without", Description: "d", InputSchema: schema}, noop); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{`[1]`, `"x"`, `{`} {
+		if err := mcptool.AddNoArgs(s, mcptool.Tool{Name: "bad", Description: "d", InputSchema: schema, Annotations: json.RawMessage(bad)}, noop); err == nil {
+			t.Errorf("annotations %s were registered", bad)
+		}
+	}
+	if got := s.Tools(); len(got) != 2 || string(got[0].Annotations) != string(ann) || got[1].Annotations != nil {
+		t.Errorf("Tools() = %+v", got)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	list, err := open(t, s).ListTools(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]json.RawMessage{}
+	for _, tl := range list.Tools {
+		var def struct {
+			Annotations json.RawMessage `json:"annotations"`
+		}
+		if err := json.Unmarshal(tl.Raw, &def); err != nil {
+			t.Fatal(err)
+		}
+		seen[tl.Name] = def.Annotations
+	}
+	if string(seen["with"]) != string(ann) {
+		t.Errorf("with: annotations %s, want %s", seen["with"], ann)
+	}
+	if seen["without"] != nil {
+		t.Errorf("without: annotations %s, want none", seen["without"])
+	}
+	if _, ok := seen["bad"]; ok {
+		t.Error("a refused tool was listed")
+	}
+}

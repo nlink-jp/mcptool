@@ -9,7 +9,7 @@ Standard library and those two only, `go 1.23`.
 
 | Package | Holds |
 |---|---|
-| `mcptool` | `Server`; tools registered with a Go type for their arguments (`Add`, `AddNoArgs`, `AddRaw`); argument decoding before the handler runs; `Error`; results (`Text`, `Blocks`, `Image`); the call's `_meta` (`Meta`) |
+| `mcptool` | `Server`; tools registered with a Go type for their arguments (`Add`, `AddNoArgs`, `AddRaw`), with optional annotations passed through; argument decoding before the handler runs; `Error`; results (`Text`, `Blocks`, `Image`); the call's `_meta` (`Meta`) |
 | `mcptool/workdir` | the `work_dir` adapter over pathguard, refusals as `mcptool.Error` |
 | `mcptool/serve` | `Run`: stdio, SIGINT/SIGTERM, and stopping background work after `Serve`; `GuardStdout` |
 | `mcptool/job` | the `check_job` job manager |

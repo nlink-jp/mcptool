@@ -6,6 +6,22 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **`Tool.Annotations`**: a JSON object handed to nlink-jp/mcp as it is and
+  sent as the tool's `annotations` in `tools/list` (`readOnlyHint` and the
+  rest; the content is not checked). Annotations that are not an object are
+  a registration error. The RFP had left annotations out of scope as new to
+  the copies, but web-fetch sends them on every tool, and moving it would
+  have dropped them (design §2.2 item 6; the owner's decision, 2026-11-29).
+  The floor stays v0.1.1; a server that sends annotations requires v0.1.6.
+
+### Documentation
+
+- A handler taking `work_dir` gets the directory only from `Resolve`; the
+  migration policy names what each repository keeps testing for jobs and the
+  stdout guard's error.
+
 ## [0.1.5] - 2026-11-28
 
 ### Fixed

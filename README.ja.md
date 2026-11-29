@@ -6,7 +6,7 @@ nlink-jp の MCP サーバーのツールの作法を、1 つの Go モジュー
 
 | パッケージ | 持つもの |
 |---|---|
-| `mcptool` | `Server`。引数の Go の型つきのツールの登録（`Add`・`AddNoArgs`・`AddRaw`）。ハンドラの前の引数の読み取り。`Error`。結果（`Text`・`Blocks`・`Image`）。呼び出しの `_meta`（`Meta`） |
+| `mcptool` | `Server`。引数の Go の型つきのツールの登録（`Add`・`AddNoArgs`・`AddRaw`。任意の annotations はそのまま渡す）。ハンドラの前の引数の読み取り。`Error`。結果（`Text`・`Blocks`・`Image`）。呼び出しの `_meta`（`Meta`） |
 | `mcptool/workdir` | pathguard の上の `work_dir` の取り次ぎ。拒否は `mcptool.Error` |
 | `mcptool/serve` | `Run`: stdio・SIGINT/SIGTERM・`Serve` の後の裏の仕事の停止。`GuardStdout` |
 | `mcptool/job` | `check_job` のジョブの管理 |

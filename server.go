@@ -43,9 +43,13 @@ type Server struct {
 }
 
 // Tool is one tool's definition. InputSchema is written by hand.
+// Annotations, when set, is a JSON object handed to nlink-jp/mcp as it is
+// and sent as the tool's annotations in tools/list (readOnlyHint and the
+// rest); its content is not checked (design §2.2 item 6).
 type Tool struct {
 	Name, Description string
 	InputSchema       json.RawMessage
+	Annotations       json.RawMessage
 }
 
 // New returns a server answering as info.
@@ -98,7 +102,7 @@ func Meta(ctx context.Context) map[string]json.RawMessage {
 // register adds the tool to the protocol server with a handler that runs h
 // and turns its answer into a result.
 func (s *Server) register(t Tool, h func(ctx context.Context, args json.RawMessage) (any, error)) error {
-	err := s.ts.AddTool(server.Tool{Name: t.Name, Description: t.Description, InputSchema: t.InputSchema},
+	err := s.ts.AddTool(server.Tool{Name: t.Name, Description: t.Description, InputSchema: t.InputSchema, Annotations: t.Annotations},
 		func(ctx context.Context, req *server.Request) (*server.Result, error) {
 			ctx = context.WithValue(ctx, requestKey{}, req)
 			start := time.Now()
