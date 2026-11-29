@@ -21,11 +21,15 @@ type Snapshot struct {
 	Calls        []CallSnap `json:"calls"`
 }
 
-// ToolSnap is one tool's definition, its schema with sorted keys.
+// ToolSnap is one tool's definition as tools/list sent it, every JSON value
+// with sorted keys.
 type ToolSnap struct {
-	Name        string          `json:"name"`
-	Description string          `json:"description"`
-	InputSchema json.RawMessage `json:"inputSchema"`
+	Name         string          `json:"name"`
+	Title        string          `json:"title,omitempty"`
+	Description  string          `json:"description"`
+	InputSchema  json.RawMessage `json:"inputSchema"`
+	OutputSchema json.RawMessage `json:"outputSchema,omitempty"`
+	Annotations  json.RawMessage `json:"annotations,omitempty"`
 }
 
 // CallSnap is one call's answer: whether it was an error, and the error's
@@ -230,7 +234,13 @@ func record(ctx context.Context, c *client.Client, call []string, sel probeSet) 
 	snap := &Snapshot{Instructions: c.Instructions(), Tools: []ToolSnap{}, Calls: []CallSnap{}}
 	schemas := map[string]json.RawMessage{}
 	for _, t := range list.Tools {
-		snap.Tools = append(snap.Tools, ToolSnap{Name: t.Name, Description: t.Description, InputSchema: canonical(t.InputSchema)})
+		var rest struct {
+			OutputSchema json.RawMessage `json:"outputSchema"`
+			Annotations  json.RawMessage `json:"annotations"`
+		}
+		_ = json.Unmarshal(t.Raw, &rest) // the client has read t.Raw as an object already
+		snap.Tools = append(snap.Tools, ToolSnap{Name: t.Name, Title: t.Title, Description: t.Description,
+			InputSchema: canonical(t.InputSchema), OutputSchema: canonical(rest.OutputSchema), Annotations: canonical(rest.Annotations)})
 		schemas[t.Name] = t.InputSchema
 	}
 	sort.Slice(snap.Tools, func(i, j int) bool { return snap.Tools[i].Name < snap.Tools[j].Name })
@@ -297,8 +307,17 @@ func diff(before, after *Snapshot) []string {
 			if b.Description != a.Description {
 				out = append(out, "tool "+name+": description differs")
 			}
+			if b.Title != a.Title {
+				out = append(out, fmt.Sprintf("tool %s: title %q -> %q", name, b.Title, a.Title))
+			}
 			if string(b.InputSchema) != string(a.InputSchema) {
 				out = append(out, fmt.Sprintf("tool %s: inputSchema %s -> %s", name, b.InputSchema, a.InputSchema))
+			}
+			if string(b.OutputSchema) != string(a.OutputSchema) {
+				out = append(out, fmt.Sprintf("tool %s: outputSchema %s -> %s", name, orNone(b.OutputSchema), orNone(a.OutputSchema)))
+			}
+			if string(b.Annotations) != string(a.Annotations) {
+				out = append(out, fmt.Sprintf("tool %s: annotations %s -> %s", name, orNone(b.Annotations), orNone(a.Annotations)))
 			}
 		}
 	}
@@ -364,4 +383,12 @@ func splitCalls(s string) []string {
 		}
 	}
 	return out
+}
+
+// orNone writes an absent JSON value as "(none)" in a difference.
+func orNone(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return "(none)"
+	}
+	return string(raw)
 }

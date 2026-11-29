@@ -16,6 +16,16 @@ to [Semantic Versioning](https://semver.org/).
   have dropped them (design §2.2 item 6; the owner's decision, 2026-11-29).
   The floor stays v0.1.1; a server that sends annotations requires v0.1.6.
 
+### Fixed
+
+- **`mcpsnap record` records the whole `tools/list` entry**, as the design
+  says: each tool's `title`, `outputSchema` and `annotations` beside its
+  name, description and input schema, and `diff` names a change in any of
+  them. Only the name, description and input schema were recorded, so a
+  migration that dropped a tool's annotations would have compared clean.
+  Retake a before-migration record with v0.1.6: compared with a v0.1.5
+  record, every tool with annotations shows as a difference.
+
 ### Documentation
 
 - A handler taking `work_dir` gets the directory only from `Resolve`; the

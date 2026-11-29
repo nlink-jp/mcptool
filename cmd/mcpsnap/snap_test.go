@@ -212,3 +212,42 @@ func TestCanonicalRefusesTrailingData(t *testing.T) {
 		t.Errorf("got %s", got)
 	}
 }
+
+// Annotations are recorded with sorted keys, and losing or changing them is a
+// difference: a migration that dropped them would otherwise pass unseen.
+func TestAnnotationsAreRecordedAndCompared(t *testing.T) {
+	withAnn := func(ann string) tooltest.NewServer {
+		return func(t testing.TB) *mcptool.Server {
+			s, err := mcptool.New(mcptool.Info{Name: "snap", Version: "1", Instructions: "Echo."}, mcptool.Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			tool := mcptool.Tool{Name: "echo", Description: "Echo.", InputSchema: json.RawMessage(echoSchema)}
+			if ann != "" {
+				tool.Annotations = json.RawMessage(ann)
+			}
+			if err := mcptool.Add(s, tool, func(ctx context.Context, a echoArgs) (any, error) { return a, nil }); err != nil {
+				t.Fatal(err)
+			}
+			return s
+		}
+	}
+	ann := snapshot(t, withAnn(`{"readOnlyHint":true,"openWorldHint":true}`))
+	if got := string(ann.Tools[0].Annotations); got != `{"openWorldHint":true,"readOnlyHint":true}` {
+		t.Errorf("recorded annotations %s", got)
+	}
+	if d := diff(ann, snapshot(t, withAnn(`{"openWorldHint":true,"readOnlyHint":true}`))); len(d) != 0 {
+		t.Errorf("the same annotations in another key order differ: %v", d)
+	}
+	lost := strings.Join(diff(ann, snapshot(t, echoServer)), "\n")
+	if !strings.Contains(lost, `tool echo: annotations {"openWorldHint":true,"readOnlyHint":true} -> (none)`) {
+		t.Errorf("lost annotations: %s", lost)
+	}
+	changed := strings.Join(diff(ann, snapshot(t, withAnn(`{"readOnlyHint":false,"openWorldHint":true}`))), "\n")
+	if !strings.Contains(changed, `tool echo: annotations {"openWorldHint":true,"readOnlyHint":true} -> {"openWorldHint":true,"readOnlyHint":false}`) {
+		t.Errorf("changed annotations: %s", changed)
+	}
+	if b, _ := json.Marshal(snapshot(t, echoServer).Tools[0]); strings.Contains(string(b), "annotations") || strings.Contains(string(b), "title") {
+		t.Errorf("a tool without annotations or a title records them: %s", b)
+	}
+}
