@@ -40,7 +40,7 @@ MCP のツールのサーバー。nlink-jp/mcp の `ToolServer` に作法を載�
 
 ### `type Tool`
 
-`Name`・`Description`・`InputSchema`（手で書きます）。
+`Name`・`Description`・`InputSchema`（手で書きます）と、任意の `Annotations`（v0.1.6 から）。`Annotations` は JSON のオブジェクトで、そのまま `tools/list` の `annotations` になります（`readOnlyHint` など。中身は確かめません）。
 
 ### `Add[A any](s *Server, t Tool, h func(ctx context.Context, args A) (any, error)) error`
 

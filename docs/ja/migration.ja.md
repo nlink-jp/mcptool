@@ -44,6 +44,7 @@
   - 構造体にあってスキーマに無い名前は、いまは「宣言せずに受け付ける」引数である。使っているならスキーマに足し、使っていないなら構造体から消す。
 - 引数を読まないツール（`get_usage` など）は `AddNoArgs` で登録する。いまのスキーマが空の `properties: {}` を持つなら、そのまま残す（`tools/list` を変えない）。
 - 生の引数が本当に要るツールだけ `AddRaw` を使い、理由を ADR に書く。
+- *（2026-11-29 足す。web-fetch の移行で見つけた穴）* ツールの annotations を出しているリポは、`Tool.Annotations` に同じ JSON を渡す（v0.1.6 から。下限も v0.1.6）。`tools/list` は変えない。調べた範囲（2026-11-29）で annotations を出すのは web-fetch だけである。
 
 ### 2.2 ハンドラ
 
@@ -186,6 +187,7 @@ err = serve.Run(ctx, s, serve.Options{Background: ..., AfterDrain: ...})
 - **`mcptool/workdir` に `Where`・`Sensitive` を足す。** 4 本が写している（`Where` は pathguard の `Where` の終わりを返す）。どちらも pathguard の判定の取り次ぎである。
 - 詳細設計 §3・§7 を改め、mcptool v0.1.2 として出す。最初のサーバの前に済ませる。下限は v0.1.1 のまま（ADR-031 §3: すべての利用側に要る直しではない）。
 - *（2026-11-28 足す。asn-lookup の移行で見つけた穴）* **`tooltest.OpenWith`** を足し、詳細設計 §6 を改めて v0.1.3 として出す。下限は v0.1.1 のまま。
+- *（2026-11-29 足す。web-fetch の移行で見つけた穴）* **`Tool.Annotations`** を足し、RFP の範囲外から外して詳細設計 §2.2 を改め、v0.1.6 として出す（利用者の判断）。下限は v0.1.1 のまま。annotations を出すリポだけが v0.1.6 を求める。
 
 ## 9. この方針の外にあるもの（それぞれの作業）
 

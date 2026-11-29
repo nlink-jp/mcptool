@@ -43,6 +43,7 @@ func (s *Server) Tools() []Tool                                                 
 type Tool struct {
     Name, Description string
     InputSchema       json.RawMessage // 各リポが手で書く
+    Annotations       json.RawMessage // 任意。そのまま nlink-jp/mcp に渡す（v0.1.6）
 }
 func Add[A any](s *Server, t Tool, h func(ctx context.Context, args A) (any, error)) error
 func AddNoArgs(s *Server, t Tool, h func(ctx context.Context) (any, error)) error
@@ -63,6 +64,7 @@ func AddRaw(s *Server, t Tool, h func(ctx context.Context, args json.RawMessage)
    - この欄の決まりは、引数の中に現れる入れ子の構造体の型（配列・スライスの要素、マップの値、ポインタの先を含む）にも、登録の時点で当てる。自分を含む型（`[]Node` など）は、一度見た型を覚えて循環を止める。ポインタだけで自分を指す型（`type P *P`）は誤りにする。スライス・配列・マップを挟む自分を含む型（`type S []S`）は、データの深さで終わるので受け付ける。マップを持ちうる型には、自分で読む型（`json.RawMessage` と `any` を除く）も数える。
 4. `AddNoArgs` のスキーマは `properties` を持たないか、空である。
 5. ツールの名前の検査（文字の種類・長さ・重複）は、nlink-jp/mcp の `AddTool` が行う。
+6. *（2026-11-29 足す。web-fetch の移行で見つけた RFP の前提の誤り。v0.1.6）* `Annotations` は、あれば nlink-jp/mcp の `AddTool` にそのまま渡し、`tools/list` の `annotations` になる。JSON のオブジェクトであることは `AddTool` が確かめる（そうでなければ登録の誤り）。中身（`readOnlyHint` などの名前と値）は、このモジュールも nlink-jp/mcp も確かめない。仕様が任意の手がかりとしているもので、正しさは各リポが試験で押さえる。`Tools()` は登録したとおりの `Annotations` を返す。
 
 ### 2.3 引数の読み取り（`Add`）
 

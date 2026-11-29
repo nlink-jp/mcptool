@@ -124,7 +124,6 @@ The standard library, nlink-jp/mcp and nlink-jp/pathguard only (ADR-031 §1); bo
   4. **Retired work-directory spellings** (`workspace_root`, `workspaceRoot`, `workspace_dir`) get no special treatment. ADR-021 §4 allowed it "for one release cycle", which has passed; they are refused with `invalid_arguments` like any unknown name (four servers' answers change).
   5. Each changed answer is recorded in the repository's migration ADR; its manual (`get_usage` and its source) and the tests pinning it change in the same commit.
 - **Out of scope.** None of these is held, being either new to the copies or meaning different things per repository:
-  - tool annotations
   - structuredContent and outputSchema
   - response budgets (`max_bytes`, the 128 KiB caps)
   - the tasks extension
@@ -189,6 +188,7 @@ None.
   - the before/after comparison
   - the starting point
 - 2026-11-28: the name is mcptool; argument errors are `invalid_arguments` and `missing_argument` (with `details.argument`); `retryable` is optional; job failures are `failed` (the owner's decisions). Retired work-directory spellings get no special treatment, ADR-021 §4's period having passed.
+- 2026-11-29: migrating web-fetch showed that the copies did hold "tool annotations", listed as out of scope (every web-fetch tool sends `readOnlyHint` and the rest). The premise "new to the copies" was wrong. By the owner's decision, `Tool` carries `Annotations` and hands it to nlink-jp/mcp unchecked (v0.1.6; design §2.2 item 6). Moving would drop them from `tools/list`, so they do not stay out of scope.
 - Not taken:
   - keep the copies and check them byte for byte (ADR-031 Alternatives)
   - packages of nlink-jp/mcp (ditto)

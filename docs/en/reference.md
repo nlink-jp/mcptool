@@ -48,7 +48,10 @@ The registered tools, in registration order.
 
 ### `type Tool`
 
-`Name`, `Description` and `InputSchema`, written by hand.
+`Name`, `Description` and `InputSchema`, written by hand, and an optional
+`Annotations` (from v0.1.6): a JSON object that becomes `tools/list`'s
+`annotations` as it is (`readOnlyHint` and the rest; its content is not
+checked).
 
 ### `Add[A any](s *Server, t Tool, h func(ctx context.Context, args A) (any, error)) error`
 

@@ -44,6 +44,7 @@ The Japanese version (`docs/ja/migration.ja.md`) is the source; this is its tran
   - a name in the struct and not in the schema is today an argument accepted without being declared: add it to the schema if used, remove it from the struct if not.
 - A tool that reads no arguments (`get_usage` and the like) is registered with `AddNoArgs`. If today's schema has an empty `properties: {}`, it stays (`tools/list` does not change).
 - Only a tool that truly needs its raw arguments uses `AddRaw`, with the reason in the ADR.
+- *(Added 2026-11-29: a gap found migrating web-fetch)* A repository that sends tool annotations hands the same JSON to `Tool.Annotations` (from v0.1.6, which is then its floor). `tools/list` does not change. Among the servers surveyed (2026-11-29), only web-fetch sends annotations.
 
 ### 2.2 Handlers
 
@@ -186,6 +187,7 @@ A defect found during the migration is fixed the same way and recorded (the owne
 - **`mcptool/workdir` gains `Where` and `Sensitive`.** Four servers copy them (`Where` returns the end of pathguard's `Where`); both carry pathguard's judgement.
 - Detailed design §3 and §7 change, released as mcptool v0.1.2, before the first server. The floor stays v0.1.1 (ADR-031 §3: not a fix every consumer must have).
 - *(Added 2026-11-28: a hole found by asn-lookup's migration.)* **`tooltest.OpenWith`**, detailed design §6 changed, released as v0.1.3; the floor stays v0.1.1.
+- *(Added 2026-11-29: a hole found migrating web-fetch.)* **`Tool.Annotations`**, taken out of the RFP's out-of-scope list, detailed design §2.2 changed, released as v0.1.6 (the owner's decision). The floor stays v0.1.1; only a repository that sends annotations requires v0.1.6.
 
 ## 9. Outside this policy (each its own work)
 

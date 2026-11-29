@@ -124,7 +124,6 @@ Go モジュール `github.com/nlink-jp/mcptool`。パッケージの分け方�
   4. **やめた work_dir の綴り**（`workspace_root`・`workspaceRoot`・`workspace_dir`）の特別扱いはしない。ADR-021 §4 は「1 リリースの間だけ」としており、その期間は過ぎた。ほかの未知の名前と同じく `invalid_arguments` で断る（4 本の答えが変わる）。
   5. 変わる答えは、各リポの移行の ADR に書く。説明書（`get_usage`・その元の文書）と、それを押さえる試験は、同じコミットで直す。
 - **範囲外。** 次のものは持たない。どれも写しに無い新しい機能か、意味がリポごとに違うものである。
-  - ツールの annotations
   - structuredContent と outputSchema
   - 応答の上限（`max_bytes`・128 KiB の上限など）
   - tasks 拡張
@@ -189,6 +188,7 @@ Go モジュール `github.com/nlink-jp/mcptool`。パッケージの分け方�
   - 移行の前後の突き合わせ
   - 出発点の例
 - 2026-11-28: 名前は mcptool、引数エラーは `invalid_arguments`＋`missing_argument`（`details.argument` つき）、`retryable` は任意の欄、ジョブの失敗は `failed` にそろえる（利用者の判断）。やめた work_dir の綴りの特別扱いは、ADR-021 §4 の期間が過ぎたのでしない。
+- 2026-11-29: web-fetch の移行で、範囲外に挙げた「ツールの annotations」を写しが持っていたことが分かった（web-fetch の全ツールが `readOnlyHint` などを出す）。「写しに無い新しい機能」という前提が誤りだった。利用者の判断で、`Tool` に `Annotations` を持たせ、中身を確かめずに nlink-jp/mcp へそのまま渡す（v0.1.6。設計 §2.2 の 6）。移すと `tools/list` から消えるので、範囲外のままにはしない。
 - 採らない案:
   - 写しを残し、バイト単位で一致を検査する（ADR-031 Alternatives）
   - nlink-jp/mcp のパッケージにする（同上）

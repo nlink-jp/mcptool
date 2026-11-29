@@ -43,6 +43,7 @@ func (s *Server) Tools() []Tool                                                 
 type Tool struct {
     Name, Description string
     InputSchema       json.RawMessage // hand-written by each repository
+    Annotations       json.RawMessage // optional; handed to nlink-jp/mcp as is (v0.1.6)
 }
 func Add[A any](s *Server, t Tool, h func(ctx context.Context, args A) (any, error)) error
 func AddNoArgs(s *Server, t Tool, h func(ctx context.Context) (any, error)) error
@@ -63,6 +64,7 @@ func AddRaw(s *Server, t Tool, h func(ctx context.Context, args json.RawMessage)
    - These field rules also apply, at registration, to every nested struct type the arguments can hold (elements of arrays and slices, map values, pointer targets). A type that contains itself (`[]Node`) is remembered once seen, so the walk ends; one that points to itself through pointers only (`type P *P`) is an error, while one that recurs through a slice, an array or a map (`type S []S`) is accepted — the data ends it. A type that decodes itself (other than `json.RawMessage` and `any`) counts as possibly holding a map.
 4. `AddNoArgs`'s schema has no `properties`, or empty ones.
 5. Tool names (characters, length, duplicates) are checked by nlink-jp/mcp's `AddTool`.
+6. *(Added 2026-11-29: a wrong premise in the RFP, found migrating web-fetch. v0.1.6)* `Annotations`, when present, is handed to nlink-jp/mcp's `AddTool` as is and becomes `tools/list`'s `annotations`. `AddTool` checks that it is a JSON object (otherwise registration fails). Neither this module nor nlink-jp/mcp checks its content (the names and values such as `readOnlyHint`): the specification makes them optional hints, and each repository pins their correctness in its tests. `Tools()` returns `Annotations` as registered.
 
 ### 2.3 Decoding the arguments (`Add`)
 
