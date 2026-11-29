@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Approved (2026-11-28) |
+| Status | Approved (2026-11-28); carried out 2026-11-29 — all 32 servers and both relays released, and `check-org.sh` holds the floors and the no-copies check (organization ADR-031 §6) |
 | Scope | the 32 in-house stdio MCP servers (organization ADR-031 §5) |
 | Requires | nlink-jp/mcptool v0.1.3 (§8), nlink-jp/mcp v0.4.0, nlink-jp/pathguard v0.3.1 |
 | Arbiters | organization ADR-031, mcptool's detailed design (`design.md`), this document, each repository's ADR |
