@@ -333,6 +333,7 @@ go run github.com/nlink-jp/mcptool/cmd/mcpsnap diff before.json after.json   # �
   1. 両対応のクライアントで開く（nlink-jp/mcp の client）。
   2. 記録するのは次の 2 つ。
      - `instructions` と、`tools/list` の全体。名前順に並べ、スキーマはキーの順を揃えて 1 行に詰める。
+       - *（2026-11-29 改め。v0.1.6）* 「全体」は、ツールごとの `name`・`title`・`description`・`inputSchema`・`outputSchema`・`annotations` である。v0.1.5 までは `name`・`description`・`inputSchema` しか記録せず、web-fetch の移行で annotations が消えても突き合わせに出なかった。無い欄は記録に書かない。JSON の値はどれもキーの順を揃える。v0.1.5 で取った記録と v0.1.6 の記録を比べると、annotations などを持つツールが違いとして出るので、移行の前の記録は v0.1.6 で取り直す。
      - `-call` で名指ししたツールへの、次の呼び出しの答え。
        - 未知の名前 `{"mcpsnap_unknown":0}`
        - 宣言した引数ごとの型の誤り。値は、宣言したどの型にも当たらないものを選ぶ（`0`・`"mcpsnap"`・`false`・`[]`・`{}` の順。`number` があれば `0` は当たる。`null` は、任意の引数では「無い」と読まれて断られないので使わない）。どの候補も当たれば送らない。ほかの必須の引数には、正しい型の仮の値を入れる（`string` は `"mcpsnap"`、数は `0`、真偽は `false`、配列は `[]`、オブジェクトは `{}`）。必須の欠けで先に断られて、型の検査が記録されないことを防ぐ。`type` が配列なら最初の `null` でない型、`type` が無ければ仮の値を決められないので、その引数の型の誤りの呼び出しは送らない。
