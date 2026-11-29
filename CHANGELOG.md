@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-11-29
+
 ### Added
 
 - **`Tool.Annotations`**: a JSON object handed to nlink-jp/mcp as it is and
