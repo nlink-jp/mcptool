@@ -704,12 +704,22 @@ func TestAnnotationsPassThrough(t *testing.T) {
 	if err := mcptool.AddNoArgs(s, mcptool.Tool{Name: "without", Description: "d", InputSchema: schema}, noop); err != nil {
 		t.Fatal(err)
 	}
-	for _, bad := range []string{`[1]`, `"x"`, `{`} {
+	for _, bad := range []string{`[1]`, `"x"`, `{`, `null`, ` `} {
 		if err := mcptool.AddNoArgs(s, mcptool.Tool{Name: "bad", Description: "d", InputSchema: schema, Annotations: json.RawMessage(bad)}, noop); err == nil {
 			t.Errorf("annotations %s were registered", bad)
 		}
 	}
-	if got := s.Tools(); len(got) != 2 || string(got[0].Annotations) != string(ann) || got[1].Annotations != nil {
+	// Add and AddRaw carry them too.
+	type none struct{}
+	if err := mcptool.Add(s, mcptool.Tool{Name: "typed", Description: "d", InputSchema: schema, Annotations: ann},
+		func(context.Context, none) (any, error) { return mcptool.Text("ok"), nil }); err != nil {
+		t.Fatal(err)
+	}
+	if err := mcptool.AddRaw(s, mcptool.Tool{Name: "raw", Description: "d", InputSchema: schema, Annotations: ann},
+		func(context.Context, json.RawMessage) (any, error) { return mcptool.Text("ok"), nil }); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Tools(); len(got) != 4 || string(got[0].Annotations) != string(ann) || got[1].Annotations != nil {
 		t.Errorf("Tools() = %+v", got)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -728,8 +738,10 @@ func TestAnnotationsPassThrough(t *testing.T) {
 		}
 		seen[tl.Name] = def.Annotations
 	}
-	if string(seen["with"]) != string(ann) {
-		t.Errorf("with: annotations %s, want %s", seen["with"], ann)
+	for _, name := range []string{"with", "typed", "raw"} {
+		if string(seen[name]) != string(ann) {
+			t.Errorf("%s: annotations %s, want %s", name, seen[name], ann)
+		}
 	}
 	if seen["without"] != nil {
 		t.Errorf("without: annotations %s, want none", seen["without"])

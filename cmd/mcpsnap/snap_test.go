@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nlink-jp/mcp/client"
 	"github.com/nlink-jp/mcptool"
 	"github.com/nlink-jp/mcptool/serve"
 	"github.com/nlink-jp/mcptool/tooltest"
@@ -249,5 +250,38 @@ func TestAnnotationsAreRecordedAndCompared(t *testing.T) {
 	}
 	if b, _ := json.Marshal(snapshot(t, echoServer).Tools[0]); strings.Contains(string(b), "annotations") || strings.Contains(string(b), "title") {
 		t.Errorf("a tool without annotations or a title records them: %s", b)
+	}
+}
+
+// Every field of an entry is taken from what the server sent — title and
+// outputSchema too, which no mcptool server sends — and each is compared,
+// in both directions.
+func TestEveryFieldOfAnEntryIsRecordedAndCompared(t *testing.T) {
+	raw := `{"name":"t","title":"T","description":"d","inputSchema":{"type":"object","b":1,"a":2},` +
+		`"outputSchema":{"type":"object","z":1,"y":2},"annotations":{"readOnlyHint":true}}`
+	got := toolSnap(client.Tool{Name: "t", Title: "T", Description: "d", InputSchema: json.RawMessage(`{"type":"object","b":1,"a":2}`), Raw: json.RawMessage(raw)})
+	if got.Title != "T" || string(got.InputSchema) != `{"a":2,"b":1,"type":"object"}` ||
+		string(got.OutputSchema) != `{"type":"object","y":2,"z":1}` || string(got.Annotations) != `{"readOnlyHint":true}` {
+		t.Errorf("toolSnap = %+v", got)
+	}
+	bare := toolSnap(client.Tool{Name: "t", Description: "d", InputSchema: json.RawMessage(`{"type":"object"}`), Raw: json.RawMessage(`{"name":"t","description":"d","inputSchema":{"type":"object"}}`)})
+	if bare.Title != "" || bare.OutputSchema != nil || bare.Annotations != nil {
+		t.Errorf("absent fields were recorded: %+v", bare)
+	}
+	full := &Snapshot{Tools: []ToolSnap{got}, Calls: []CallSnap{}}
+	none := &Snapshot{Tools: []ToolSnap{{Name: "t", Description: "d", InputSchema: got.InputSchema}}, Calls: []CallSnap{}}
+	added := strings.Join(diff(none, full), "\n")
+	for _, want := range []string{
+		`tool t: title "" -> "T"`,
+		`tool t: outputSchema (none) -> {"type":"object","y":2,"z":1}`,
+		`tool t: annotations (none) -> {"readOnlyHint":true}`,
+	} {
+		if !strings.Contains(added, want) {
+			t.Errorf("added: missing %q in\n%s", want, added)
+		}
+	}
+	removed := strings.Join(diff(full, none), "\n")
+	if !strings.Contains(removed, `tool t: outputSchema {"type":"object","y":2,"z":1} -> (none)`) || !strings.Contains(removed, `tool t: title "T" -> ""`) {
+		t.Errorf("removed:\n%s", removed)
 	}
 }

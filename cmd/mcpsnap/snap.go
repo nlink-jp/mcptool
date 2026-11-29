@@ -234,13 +234,7 @@ func record(ctx context.Context, c *client.Client, call []string, sel probeSet) 
 	snap := &Snapshot{Instructions: c.Instructions(), Tools: []ToolSnap{}, Calls: []CallSnap{}}
 	schemas := map[string]json.RawMessage{}
 	for _, t := range list.Tools {
-		var rest struct {
-			OutputSchema json.RawMessage `json:"outputSchema"`
-			Annotations  json.RawMessage `json:"annotations"`
-		}
-		_ = json.Unmarshal(t.Raw, &rest) // the client has read t.Raw as an object already
-		snap.Tools = append(snap.Tools, ToolSnap{Name: t.Name, Title: t.Title, Description: t.Description,
-			InputSchema: canonical(t.InputSchema), OutputSchema: canonical(rest.OutputSchema), Annotations: canonical(rest.Annotations)})
+		snap.Tools = append(snap.Tools, toolSnap(t))
 		schemas[t.Name] = t.InputSchema
 	}
 	sort.Slice(snap.Tools, func(i, j int) bool { return snap.Tools[i].Name < snap.Tools[j].Name })
@@ -391,4 +385,16 @@ func orNone(raw json.RawMessage) string {
 		return "(none)"
 	}
 	return string(raw)
+}
+
+// toolSnap is one tools/list entry as recorded: every field the entry has,
+// each JSON value with sorted keys, absent ones left out.
+func toolSnap(t client.Tool) ToolSnap {
+	var rest struct {
+		OutputSchema json.RawMessage `json:"outputSchema"`
+		Annotations  json.RawMessage `json:"annotations"`
+	}
+	_ = json.Unmarshal(t.Raw, &rest) // the client has read t.Raw as an object already
+	return ToolSnap{Name: t.Name, Title: t.Title, Description: t.Description,
+		InputSchema: canonical(t.InputSchema), OutputSchema: canonical(rest.OutputSchema), Annotations: canonical(rest.Annotations)}
 }
