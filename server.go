@@ -45,7 +45,8 @@ type Server struct {
 // Tool is one tool's definition. InputSchema is written by hand.
 // Annotations, when set, is a JSON object handed to nlink-jp/mcp as it is
 // and sent as the tool's annotations in tools/list (readOnlyHint and the
-// rest); its content is not checked (design §2.2 item 6).
+// rest), its content and key order as registered and its whitespace
+// compacted; its content is not checked (design §2.2 item 6).
 type Tool struct {
 	Name, Description string
 	InputSchema       json.RawMessage

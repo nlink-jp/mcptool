@@ -14,8 +14,9 @@ Read AGENTS.md first, then the approved design: `docs/ja/mcptool-rfp.ja.md`,
   only** (organization ADR-031 §1), `go 1.23`. No other `require` line, not
   even for tests.
 - **Only ADR-031 §1.** What the 32 servers repeat on top of the protocol, and
-  nothing they do not do: no annotations, structuredContent, response
-  budgets, tasks, tools or error-code lists.
+  nothing they do not do: no structuredContent, response budgets, tasks,
+  tools or error-code lists. Tool annotations are only passed through,
+  unchecked (design §2.2 item 6: web-fetch sends them).
 - **Write JSON with `internal/jsonw.Marshal`**, never `json.Marshal`: it keeps
   HTML characters (design §1).
 - **Never panic on input**; put only argument names into messages (64 bytes,

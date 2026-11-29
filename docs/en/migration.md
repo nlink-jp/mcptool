@@ -140,7 +140,7 @@ A defect found during the migration is fixed the same way and recorded (the owne
    - *(same)* every argument check inside a handler or the engine is pinned one by one, down to the name in `details.argument`, so that a swapped name fails a test.
 2. **The before/after comparison (`mcpsnap`)**:
    - record the version before (the one installed today) and after (the `dist/` binary), and compare;
-   - run it by version: `go run github.com/nlink-jp/mcptool/cmd/mcpsnap@v0.1.3 …` — without a version, inside a server's module, the mcpsnap of its go.mod's version runs;
+   - run it by version: `go run github.com/nlink-jp/mcptool/cmd/mcpsnap@v0.1.6 …` — without a version, inside a server's module, the mcpsnap of its go.mod's version runs;
    - the only differences are the rows §3 put in the ADR and the changes §2.1 decided (a handler's own errors are pinned by tests, not by the comparison); an unexplained difference stops the release;
    - **the calls sent**: `mcpsnap` defaults to an unknown name and a wrong type only (§8's change); every one of the 32 refuses both before any work starts today (checked 2026-11-28);
    - no call without arguments (`{}`): families A/B check required arguments inside handlers today. Every one checked refused before any I/O, but nothing guarantees it, family C included. The `missing_argument` answers are pinned by each repository's `tooltest` tests, not by the comparison;
@@ -187,7 +187,7 @@ A defect found during the migration is fixed the same way and recorded (the owne
 - **`mcptool/workdir` gains `Where` and `Sensitive`.** Four servers copy them (`Where` returns the end of pathguard's `Where`); both carry pathguard's judgement.
 - Detailed design §3 and §7 change, released as mcptool v0.1.2, before the first server. The floor stays v0.1.1 (ADR-031 §3: not a fix every consumer must have).
 - *(Added 2026-11-28: a hole found by asn-lookup's migration.)* **`tooltest.OpenWith`**, detailed design §6 changed, released as v0.1.3; the floor stays v0.1.1.
-- *(Added 2026-11-29: a hole found migrating web-fetch.)* **`Tool.Annotations`**, taken out of the RFP's out-of-scope list, detailed design §2.2 changed, released as v0.1.6 (the owner's decision). The floor stays v0.1.1; only a repository that sends annotations requires v0.1.6.
+- *(Added 2026-11-29: a hole found migrating web-fetch.)* **`Tool.Annotations`**, taken out of the RFP's out-of-scope list, detailed design §2.2 changed, released as v0.1.6 (the owner's decision). The floor stays v0.1.1; only a repository that sends annotations requires v0.1.6. In the same version, `mcpsnap` records and compares `tools/list`'s `title`, `outputSchema` and `annotations` too (up to v0.1.5 it did not); §5's comparison is taken, before and after, with `mcpsnap` v0.1.6 or later.
 
 ## 9. Outside this policy (each its own work)
 

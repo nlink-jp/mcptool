@@ -64,7 +64,7 @@ func AddRaw(s *Server, t Tool, h func(ctx context.Context, args json.RawMessage)
    - この欄の決まりは、引数の中に現れる入れ子の構造体の型（配列・スライスの要素、マップの値、ポインタの先を含む）にも、登録の時点で当てる。自分を含む型（`[]Node` など）は、一度見た型を覚えて循環を止める。ポインタだけで自分を指す型（`type P *P`）は誤りにする。スライス・配列・マップを挟む自分を含む型（`type S []S`）は、データの深さで終わるので受け付ける。マップを持ちうる型には、自分で読む型（`json.RawMessage` と `any` を除く）も数える。
 4. `AddNoArgs` のスキーマは `properties` を持たないか、空である。
 5. ツールの名前の検査（文字の種類・長さ・重複）は、nlink-jp/mcp の `AddTool` が行う。
-6. *（2026-11-29 足す。web-fetch の移行で見つけた RFP の前提の誤り。v0.1.6）* `Annotations` は、あれば nlink-jp/mcp の `AddTool` にそのまま渡し、`tools/list` の `annotations` になる。JSON のオブジェクトであることは `AddTool` が確かめる（そうでなければ登録の誤り）。中身（`readOnlyHint` などの名前と値）は、このモジュールも nlink-jp/mcp も確かめない。仕様が任意の手がかりとしているもので、正しさは各リポが試験で押さえる。`Tools()` は登録したとおりの `Annotations` を返す。
+6. *（2026-11-29 足す。web-fetch の移行で見つけた RFP の前提の誤り。v0.1.6）* `Annotations` は、あれば nlink-jp/mcp の `AddTool` にそのまま渡し、`tools/list` の `annotations` になる（中身とキーの順は登録したとおり。空白は `InputSchema` と同じく詰められる）。JSON のオブジェクトであることは `AddTool` が確かめる（そうでなければ登録の誤り）。中身（`readOnlyHint` などの名前と値）は、このモジュールも nlink-jp/mcp も確かめない。仕様が任意の手がかりとしているもので、正しさは各リポが試験で押さえる。`Tools()` は登録したとおりの `Annotations` を返す。
 
 ### 2.3 引数の読み取り（`Add`）
 
@@ -333,7 +333,7 @@ go run github.com/nlink-jp/mcptool/cmd/mcpsnap diff before.json after.json   # �
   1. 両対応のクライアントで開く（nlink-jp/mcp の client）。
   2. 記録するのは次の 2 つ。
      - `instructions` と、`tools/list` の全体。名前順に並べ、スキーマはキーの順を揃えて 1 行に詰める。
-       - *（2026-11-29 改め。v0.1.6）* 「全体」は、ツールごとの `name`・`title`・`description`・`inputSchema`・`outputSchema`・`annotations` である。v0.1.5 までは `name`・`description`・`inputSchema` しか記録せず、web-fetch の移行で annotations が消えても突き合わせに出なかった。無い欄は記録に書かない。JSON の値はどれもキーの順を揃える。v0.1.5 で取った記録と v0.1.6 の記録を比べると、annotations などを持つツールが違いとして出るので、移行の前の記録は v0.1.6 で取り直す。
+       - *（2026-11-29 改め。v0.1.6）* 「全体」は、ツールごとの `name`・`title`・`description`・`inputSchema`・`outputSchema`・`annotations` である。v0.1.5 までは `name`・`description`・`inputSchema` しか記録しなかったので、web-fetch の移行で annotations が消えても、突き合わせには出なかったはずである。無い欄は記録に書かない。JSON の値はどれもキーの順を揃える。v0.1.5 で取った記録と v0.1.6 の記録を比べると、annotations などを持つツールが違いとして出るので、移行の前の記録は v0.1.6 で取り直す。
      - `-call` で名指ししたツールへの、次の呼び出しの答え。
        - 未知の名前 `{"mcpsnap_unknown":0}`
        - 宣言した引数ごとの型の誤り。値は、宣言したどの型にも当たらないものを選ぶ（`0`・`"mcpsnap"`・`false`・`[]`・`{}` の順。`number` があれば `0` は当たる。`null` は、任意の引数では「無い」と読まれて断られないので使わない）。どの候補も当たれば送らない。ほかの必須の引数には、正しい型の仮の値を入れる（`string` は `"mcpsnap"`、数は `0`、真偽は `false`、配列は `[]`、オブジェクトは `{}`）。必須の欠けで先に断られて、型の検査が記録されないことを防ぐ。`type` が配列なら最初の `null` でない型、`type` が無ければ仮の値を決められないので、その引数の型の誤りの呼び出しは送らない。
